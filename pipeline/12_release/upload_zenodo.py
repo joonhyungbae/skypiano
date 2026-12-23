@@ -75,8 +75,7 @@ def description(version: str, summary: dict, perf: list[dict], terms: str) -> st
         f"<tr><td>{t}</td><td>{len({r['participant_id'] for r in perf if r['task'] == t})}</td>"
         f"<td>{sum(r['task'] == t for r in perf)}</td></tr>" for t in TASKS if any(r["task"] == t for r in perf))
     return f"""<p>A multimodal piano performance dataset: audio, MIDI, and hand and body motion capture,
-synchronized per performance. This is version {version}, a pre-1.0 release; later versions add imputed
-motion, fingering labels, Visual3D kinematics, score alignment and face-anonymized video.</p>
+synchronized per performance. This is version {version}, a pre-1.0 release.</p>
 <p>Files: one zip per participant (<code>SKY-Piano_v{version}_P&lt;id&gt;.zip</code>) holding
 <code>data/P&lt;id&gt;/&lt;task&gt;/&lt;piece&gt;/r&lt;n&gt;/</code> with <code>audio.wav</code>,
 <code>midi.mid</code>, <code>hand.csv</code> and <code>body.csv</code> (motion at 120 fps, frame 0 = time 0
@@ -96,7 +95,8 @@ def zips(version: str, manifest: list[dict], out: Path) -> list[Path]:
     out.mkdir(parents=True, exist_ok=True)
     by: dict[str, list[dict]] = {}
     for m in manifest:
-        by.setdefault(m["release_path"].split("/")[1], []).append(m)
+        top, second = m["release_path"].split("/")[:2]
+        by.setdefault("scores" if top == "scores" else second, []).append(m)
     publish = gz_ensure(manifest)                 # release path -> file to put in the zip
     paths = []
     for pid, files in sorted(by.items()):
@@ -155,7 +155,7 @@ def main():
     }
     if args.dry_run:
         print(json.dumps({k: v for k, v in metadata.items() if k != "description"}, indent=1)[:1500])
-        print(f"dry run: {len({m['release_path'].split('/')[1] for m in manifest})} zips + "
+        print(f"dry run: {len({'scores' if m['release_path'].startswith('scores/') else m['release_path'].split('/')[1] for m in manifest})} zips + "
               f"{len(META_TABLES) + 2} files")
         return
 

@@ -17,6 +17,7 @@
 #   s03_segment_qtm_raw.py          Qualisys QTM full-body raw TSV -> segments.
 #   s04_compute_segment_centers.py  Derive segment midpoints from existing
 #                                   *_body_segments.tsv files.
+#   s07_release_kinematics.py       Released kinematics.csv of every performance.
 #   s05_compute_kinematics.py       Pseudo-kinematics (trunk lean, fingertip
 #                                   velocity, hand span) per trial directory.
 #

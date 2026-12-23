@@ -153,7 +153,7 @@ with `pipeline/NN_<stage>/run_stage.sh`; Stage 12 is run by hand.
 | 06 | `hand_imputation` | Learned gap filling of hand markers: one model on all four sessions (`240828` keeps the fill of its earlier 240828-only model, which scored the same) | `220819` `221112` `240523` `240828` |
 | 07 | `body_imputation` | Outlier removal, training-free gap filling of body markers, released body joints | `220819` `221112` `240523` `240828` |
 | 08 | `fingering` | Per-note fingering in three tiers (see [Fingering](#fingering)) | released |
-| 09 | `visual3d` | Body segments, joints and kinematics in the Visual3D convention | released (joints) |
+| 09 | `visual3d` | Body segments, joints and kinematics in the Visual3D convention | released (joints, kinematics) |
 | 10 | `face_blur` | Face masking of the released side views | released (side views) |
 | 11 | `score_alignment` | Audiveris OMR and note-level score-to-MIDI alignment | `240828` |
 | 12 | `release` | Release manifest; Hugging Face and Zenodo upload | released |
@@ -361,6 +361,8 @@ data/P<id>/<task>/<piece>/r<n>/      one performance (free repertoire: its take 
   audio.wav  midi.mid  hand.csv  body.csv  fingering.csv  [top.mp4]  [fingering_human.csv]
   [hand_imputed.csv  hand_imputed_mask.csv  fingering_imputed.csv]
   [body_imputed.csv  body_imputed_mask.csv  body_suspect_mask.csv]
+  [kinematics.csv  kinematics_mask.csv]  [score_alignment.csv]
+scores/<piece>.mxl  scores/<piece>_notes.csv
 ```
 
 with the participant id (1–19), the task read from the piece (`technique1`
@@ -375,6 +377,14 @@ view, unmasked since it shows no face (`220819`, `240523`, `240828`; the
 `--optional-in top=<sessions>` limits it further). The imputed files
 (`--imputed-model TAG`) are the gap-filled hand motion, its mask (1 = filled)
 and the fingering computed from it.
+
+`kinematics.csv` (`09_visual3d/steps/s07_release_kinematics.py`) holds segment
+centres and joint angles computed from the released filled motion.
+`score_alignment.csv` and `scores/` (`11_score_alignment/export_release.py`)
+link the notes of the graded performances to the reference scores. Eleven scores
+come from Audiveris; for the three whose recognition lost too many notes,
+`pdf_score.py` reads the notes from the vector PDF and `align_pdf_score.py`
+aligns the performances to them.
 
 Video clips are cut by their own clock, and `videos.csv` gives the offset of
 each released clip: `video_offset_s` is the MIDI-clock time shown by the clip's

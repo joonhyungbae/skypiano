@@ -132,6 +132,11 @@ Body motion is released as Visual3D-style body joints (Stage 09 s06 topology, mm
 an outlier); body_imputed.csv = joints after gap filling of the cleaned markers (same rows and columns);
 body_imputed_mask.csv (1 = present only because of the gap filling, 2 = it uses a marker placed from the
 performer's marker layout). Whole takes carry the same four body files.
+
+kinematics.csv and kinematics_mask.csv (Stage 09 s07) are the segment centres and joint angles computed from
+body_imputed.csv and hand_imputed.csv, for every performance that has both. score_alignment.csv (Stage 11
+export_release.py) gives the score note of every played note of the graded performances whose score is released;
+the scores themselves are listed as scores/<piece>.mxl and scores/<piece>_notes.csv.
 """
 from __future__ import annotations
 
@@ -174,6 +179,8 @@ SUSPECT = PIPE / "06_hand_imputation" / "Suspect"       # <release path>/hand_su
 BODY_FILL = PIPE / "07_body_imputation" / "ReleaseV3D"   # {ds}/{piece}_v3d*.csv (Stage 07 s09)
 BODY_V3D = {"body": "v3d", "body_imputed": "v3d_imputed", "body_imputed_mask": "v3d_imputed_mask",
             "body_suspect_mask": "v3d_suspect_mask"}           # release modality -> Stage 07 s09 file suffix
+KINEMATICS = PIPE / "09_visual3d" / "Release"           # {ds}/{piece or trial}_kinematics*.csv (Stage 09 s07)
+SCORES = PIPE / "11_score_alignment" / "Release"        # {ds}/{piece}.csv and scores/ (Stage 11 export_release.py)
 TRIALS = PIPE / "12_release" / "trials"                 # build_trials.py: whole takes on the trial clock
 TAKE_FILES = ("audio.wav", "midi.mid", "hand.csv", "body.csv")
 MODALITIES["top"] = "top.mp4"
@@ -190,7 +197,9 @@ MODALITIES["hand_suspect_mask"] = "hand_suspect_mask.csv"
 BODY_FILL_MODALITIES = ("body_imputed", "body_imputed_mask", "body_suspect_mask")
 for _m in BODY_FILL_MODALITIES:
     MODALITIES[_m] = f"{_m}.csv"
-OPTIONAL = {"top", *SIDE_VIEWS, "fingering", "fingering_human", "hand_imputed", "hand_imputed_mask", "fingering_imputed", "hand_suspect_mask",
+for _m in ("kinematics", "kinematics_mask", "score_alignment"):
+    MODALITIES[_m] = f"{_m}.csv"
+OPTIONAL = {"top", *SIDE_VIEWS, "kinematics", "kinematics_mask", "score_alignment", "fingering", "fingering_human", "hand_imputed", "hand_imputed_mask", "fingering_imputed", "hand_suspect_mask",
             *BODY_FILL_MODALITIES}
 IMPUTED_MODALITIES = ("hand_imputed", "hand_imputed_mask", "fingering_imputed")
 SESSION_ORDER = ["220819", "221112", "240523", "240828"]
@@ -597,7 +606,11 @@ def main():
         r["src"] = {**r["src"], "hand_suspect_mask": SUSPECT / key / "hand_suspect_mask.csv"}
         # body: Visual3D joints of the piece or whole take (Stage 07 s09; prefix = piece stem or trial stem)
         r["src"] = {**r["src"], **{m: BODY_FILL / r["dataset"] / f"{r['piece']}_{v}.csv" for m, v in BODY_V3D.items()}}
-        if args.imputed_model:
+        if r["cat"] == "graded":
+            r["src"] = {**r["src"], "score_alignment": SCORES / r["dataset"] / f"{r['piece']}.csv"}
+        if args.imputed_model:                  # the kinematics are computed from the filled motion
+            r["src"] = {**r["src"], **{m: KINEMATICS / r["dataset"] / f"{r['piece']}_{m}.csv"
+                                       for m in ("kinematics", "kinematics_mask")}}
             fill = IMPUTED / args.imputed_model / key
             r["src"] = {**r["src"], "hand_imputed": fill / "hand_imputed.csv",
                         "hand_imputed_mask": fill / "hand_imputed_mask.csv",
@@ -621,6 +634,11 @@ def main():
                       "take_end_sec": r["window_sec"][1] if r["window_sec"] else None,
                       "onset_sec": onset, "release_sec": release,
                       "confirmed_by": r["confirmed_by"], "modalities": " ".join(have)})
+    aligned = {r["piece_id"] for r in table if "score_alignment" in r["modalities"].split()}
+    for piece in sorted(aligned):               # the reference score of every released alignment
+        for f in (SCORES / "scores" / f"{piece}.mxl", SCORES / "scores" / f"{piece}_notes.csv"):
+            manifest.append({"release_path": f"scores/{f.name}", "source_path": f.as_posix(),
+                             "bytes": f.stat().st_size})
     for ds, v in summary["datasets"].items():
         v["missing_files"] = len(missing.get(ds, []))
         v["missing_examples"] = missing.get(ds, [])[:20]

@@ -129,8 +129,7 @@ extra_gated_fields:
 
 A multimodal piano performance dataset: audio, MIDI, hand and body motion
 capture and per-note fingering, synchronized per performance. This is a pre-1.0
-release; later versions add Visual3D kinematics, score alignment and
-face-anonymized video. Each version is a tag of this repository (`v0.1.0`,
+release; 1.0.0 will be the complete one. Each version is a tag of this repository (`v0.1.0`,
 `v0.1.1`, ...).
 
 ## Access
@@ -173,10 +172,16 @@ data/P<id>/<task>/<piece>/r<n>/audio.wav    audio
                                                          other performers' layout, 4 = arm marker taken from
                                                          the hand capture
                                body_suspect_mask.csv.gz  1 = body.csv value uses a marker judged an outlier
+                               kinematics.csv.gz         body-segment centres, joint angles, fingertip speed, hand
+                                                         span (from the filled motion; where there is body motion)
+                               kinematics_mask.csv.gz    1 = value uses a filled joint or marker
+                               score_alignment.csv.gz    score note of every played note (graded pieces with a score)
                                top.mp4      overhead video of keyboard and hands (no face in view, not masked; where available)
                                left.mp4, right.mp4, right_low.mp4  side views, faces masked (where available)
 data/P<id>/takes/<date>_<take>/audio.wav   every recorded take, whole (see below)
                                midi.mid, hand.csv.gz, body.csv.gz (and the body fill files)
+scores/<piece>.mxl          reference score of a graded piece (MusicXML)
+scores/<piece>_notes.csv    its notes: score_id, onset and duration in quarters, pitch, staff, voice
 metadata/performances.csv   one row per performance: path, participant, task,
                             piece, round, recording session and source take,
                             window in the take, first onset and release
@@ -292,6 +297,29 @@ frames before or after the body capture ran (holding the nearest pose drifts
 past 10 mm within 1-3 s). These gaps are tied to particular performers and
 piece edges, not random. Whole takes carry the same four body files.
 
+`kinematics.csv` (from 0.4.0) is computed from `body_imputed.csv` and
+`hand_imputed.csv`, row for row: the centre of each body segment
+(`<segment>_c_x|y|z`, mm, the midpoint of its two end joints), trunk lean, neck
+flexion, and per side shoulder elevation, elbow, hip and knee flexion (degrees),
+the largest vertical fingertip speed (`fingertip_vel_mm_s`, central difference
+over 67 ms, not smoothed) and the thumb-to-little-finger distance
+(`hand_span_mm`). The angles are included angles between the lines joining the
+joints (0 = straight, or in line with the trunk), not Euler angles of a segment
+coordinate system. Hand values marked in `hand_suspect_mask.csv` are left out.
+A value is empty where a joint it needs is empty;
+`kinematics_mask.csv` marks values that rest on filled motion.
+
+`score_alignment.csv` (from 0.4.0) has the rows of `fingering.csv` with `status`
+(`match`; `unmatched`: no score note found; `dropped`: the match stepped back in
+the score, as in repeats, and was removed), `score_id` and
+`score_onset_quarter`; `score_id` refers to `scores/<piece>_notes.csv`. The
+scores hold the passage the performers were given. Eleven were read from the printed music by
+optical recognition and still contain recognition errors; `beethoven_moonlight_1`,
+`bach_prelude_c_wtc1` and `badarzewska_maidens_prayer` were read from the vector
+drawing of the printed page instead. 84-99% of the played notes have a score
+note, depending on the performance; trills and other ornaments have none. A note
+printed for two voices at once is two score notes, of which one stays unmatched.
+
 ## License
 
 The SKY-Piano dataset is released under CC BY-NC-ND 4.0
@@ -333,7 +361,7 @@ def main():
     takes = list(csv.DictReader(tables["takes.csv"].decode("utf-8").splitlines())) if "takes.csv" in tables else []
     bad_scope += [r["path"] for r in takes if (r["session"], r["session_subject"]) in EXCLUDED_FROM_RELEASE
                   or not r["participant_id"]]
-    released = {m["release_path"].rsplit("/", 1)[0] for m in manifest}
+    released = {m["release_path"].rsplit("/", 1)[0] for m in manifest if not m["release_path"].startswith("scores/")}
     unlisted = sorted(released - {r["path"] for r in perf} - {r["path"] for r in takes})
     if bad_scope or missing or unlisted:
         sys.exit(f"out of scope: {bad_scope[:5]}; missing sources: {missing[:5]}; not in performances: {unlisted[:5]}")
