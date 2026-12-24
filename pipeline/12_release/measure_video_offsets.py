@@ -190,12 +190,49 @@ def unblurred(src: str) -> str:
     return src
 
 
+def add_new(clips: list[str], workers: int) -> None:
+    """Measure new 240828 clips and append them to the table (--new)."""
+    old = [r for r in csv.DictReader(open(OUT, encoding="utf-8")) if r["source_path"] not in clips]
+    pos = cut_positions_240828()
+    key = lambda c: tuple(os.path.basename(c)[:-4].rsplit("_", 1))          # noqa: E731  (piece stem, view)
+    fits = {}
+    for view in {key(c)[1] for c in clips}:                 # the stored model_s is the fitted line itself
+        pts = [(pos[key(r["source_path"])], float(r["model_s"])) for r in old
+               if r["view"] == view and r["model_s"] and key(r["source_path"]) in pos]
+        x, y = np.array(pts).T
+        b, a = np.polyfit(x, y, 1)
+        print(f"240828 {view}: offset = {a * 1000:.1f} ms {b * 1000:+.3f} ms/s "
+              f"(stored line, {len(x)} clips, largest residual {np.abs(y - a - b * x).max() * 1000:.2f} ms)")
+        fits[view] = a, b
+    wavs = [f"Data/Pipeline/04_piece_split/240828/{key(c)[0]}.wav" for c in clips]
+    with ProcessPoolExecutor(workers) as ex:
+        measured = list(ex.map(_job, [(unblurred(c), w) for c, w in zip(clips, wavs)]))
+    for c, m in zip(clips, measured):
+        a, b = fits[key(c)[1]]
+        model = a + b * pos[key(c)]
+        ok = m is not None and abs(m[0] - model) <= AGREE_S
+        old.append(dict(source_path=c, measured_path=unblurred(c), view=key(c)[1],
+                        video_offset_s=f"{m[0] if ok else model:.4f}", clock_rate=f"{CLOCK_RATE['240828']:.6f}",
+                        method="audio" if ok else "model", measured_s=f"{m[0]:.4f}" if m else "",
+                        ncc_peak=f"{m[1]:.1f}" if m else "", model_s=f"{model:.4f}", windows=""))
+        print(f"{os.path.basename(c)}: measured {m}, line {model:.4f} -> {old[-1]['method']}")
+    with open(OUT, "w", newline="", encoding="utf-8") as f:
+        w = csv.DictWriter(f, fieldnames=list(old[0].keys()))
+        w.writeheader()
+        w.writerows(old)
+
+
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--version", required=True, help="release whose manifest lists the clips")
     ap.add_argument("--workers", type=int, default=6)
     ap.add_argument("--only", nargs="*", default=None, help="sessions to measure again (others kept)")
+    ap.add_argument("--new", nargs="*", default=None, metavar="CLIP",
+                    help="240828 clips (source paths) to measure and add; every stored row stays as it is, and "
+                         "the per-camera line they are checked against is fitted to the stored measurements")
     args = ap.parse_args()
+    if args.new is not None:
+        return add_new(args.new, args.workers)
     rows = list(csv.DictReader(open(f"Data/Release/v{args.version}/manifest.csv", encoding="utf-8")))
     audio = {os.path.dirname(r["release_path"]): r["source_path"] for r in rows if r["release_path"].endswith("/audio.wav")}
     jobs = []

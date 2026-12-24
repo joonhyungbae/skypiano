@@ -175,6 +175,11 @@ compared with the performer's or session's other takes. Takes found off are move
 re-cuts the pieces, `build_trials.py` the take), and a 2024 take whose timecode
 column is wrong gets its session window from `Data/Metadata/<ds>/take_times.json`.
 
+**Free pieces without motion.** Eight free takes of `240828` have no motion file, and Stage 01 cuts
+takes by the motion. `04_piece_split/steps/s16_free_no_motion.py` cuts their audio and MIDI from the session
+recording between silences; Stage 05 records them with `--add` as `session_silence`, which is not a
+reviewer's verdict.
+
 **2024 MIDI timing.** The 2024 sessions were recorded in Logic Pro with the
 MIDI regions set to quantize 1/16, and the exported session MIDI
 (`Data/Raw/<ds>/.../MIDI/*.mid`) carries the quantized timing: every note-on

@@ -49,7 +49,7 @@ from align_timecode import (  # type: ignore
 )
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
-from _common.known_absences import is_view_absent, absence_reason
+from _common.known_absences import absence_reason, is_motion_absent, is_view_absent
 
 
 RAW_ROOT = Path("Data/Raw")
@@ -198,12 +198,15 @@ def process_sample(entry: dict) -> None:
 
     base = RAW_ROOT / ds / sess_path[0] / sess_path[1]
     motion_csv = base / "Motion" / "Hand" / f"{raw_motion}.csv"
-    if not motion_csv.exists():
+    no_motion = is_motion_absent(ds, trial_stem)
+    if not motion_csv.exists() and not no_motion:
         print(f"  [SKIP] motion CSV missing: {motion_csv}")
         return
 
     # 1. trial SMPTE range from motion CSV
     try:
+        if no_motion:
+            raise KeyError(trial_stem)          # Stage 04 s16: the take has no motion file
         trial_smpte_start, trial_smpte_end, _ = process_motion_csv(motion_csv)
     except KeyError:
         # this take's motion export has no TimeCode column; its window on the

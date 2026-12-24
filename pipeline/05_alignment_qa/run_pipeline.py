@@ -31,7 +31,9 @@ with it / not_a_piece: an unnamed cut of at most FEW_NOTES onset frames, or one
 that matches inside the piece next to it -- a broken-off start or a retake --
 or any cut the reviewer called not a piece; `not_a_piece` gives which / near_match: the same, but with playing slips allowed
 -- mean cost <= 0.15, first and last chords sharing most notes; kept apart so it
-can be reviewed as a group). A dataset passes
+can be reviewed as a group / session_silence: a free piece
+recorded without motion, cut from the session recording between silences of 10 s
+or more and named from its notes, Stage 04 s16; no reviewer judged it). A dataset passes
 when every trial with hand motion and every piece is confirmed. A take-level
 dataset (TAKE_LEVEL_DATASETS: free repertoire released as whole takes) passes
 on its trials alone; its pieces are still listed but do not gate it. In a
@@ -113,8 +115,9 @@ def piece_windows(ds: str) -> dict[str, list[dict]]:
                 "piece": f"p{p['piece_idx']}", "piece_idx": p["piece_idx"], "start": p["start_sec"],
                 "end": p["end_sec"], "name": ident.get("resolved_piece_id"),
                 "name_source": {"manual_review": "manual", "session_log": "session_log",
-                                "program_order": "program_order"}.get(src,
-                               "auto" if ident.get("resolved_piece_id") else None)})
+                                "program_order": "program_order", "notes": "notes"}.get(src,
+                               "auto" if ident.get("resolved_piece_id") else None),
+                "basis": p.get("boundary_basis")})
     return out
 
 
@@ -183,7 +186,7 @@ def confirmed_performances(ds_now: str, pieces_now: list[dict]) -> dict[str, lis
     return pool
 
 
-def run(ds: str) -> dict:
+def run(ds: str, keep: bool = False) -> dict:
     review = read_json(META / ds / "_alignment_review.json", {})
     sync, verdicts = review.get("sync", {}), review.get("reviews", {})
     manual = read_json(PIECES / ds / "_pieces_manual.json", {})
@@ -222,8 +225,9 @@ def run(ds: str) -> dict:
                 b = v.get("verdict")
                 pieces_out.append({
                     "piece": ps_stem, "window_sec": [p["start"], p["end"]], "findings": found[p["piece"]],
-                    "name": name, "name_source": src, "name_confirmed": src in ("manual", "session_log", "session_sample"),
+                    "name": name, "name_source": src, "name_confirmed": src in ("manual", "session_log", "session_sample", "notes"),
                     "boundary_verdict": b, "_by_sample": b == "yes" and v.get("note") == "session_sample",
+                    "_silence": p.get("basis") == "session_silence",
                     "_not_a_piece": b == "no" and v.get("note") == "not_a_piece"})
     matches = content_matches([(p["piece"], p["name"], PIECES / ds / f"{p['piece']}.mid") for p in pieces_out])
     scored = {p["piece"]: score_match(PIECES / ds / f"{p['piece']}.mid", p["name"]) for p in pieces_out}
@@ -240,6 +244,7 @@ def run(ds: str) -> dict:
         p["score_cost"] = sm.get("cost")
         verdict = p["boundary_verdict"]
         by_sample = p.pop("_by_sample")
+        silence = p.pop("_silence")
         if p.pop("_not_a_piece"):
             # the reviewer said the cut is not a piece (a retake, a broken-off start): settled,
             # left out of the release as a piece
@@ -250,7 +255,8 @@ def run(ds: str) -> dict:
         elif verdict == "no":
             by = None
         else:
-            by = "content_match" if cm.get("match") else "score_match" if sm.get("match") else None
+            by = "content_match" if cm.get("match") else "score_match" if sm.get("match")\
+                else "session_silence" if silence else None
         p["boundary_confirmed_by"] = by
         if sm.get("match") and verdict != "no":
             p["name_confirmed"] = True          # the notes are that drill's score
@@ -311,6 +317,11 @@ def run(ds: str) -> dict:
             if not p["confirmed"] and p["name"] and k in held:
                 p["represented_by"] = held[k]
     confirm_timecode_sessions(trials_out)
+    if keep:                          # --add: rows already in the record stay as they are
+        old = read_json(OUT / ds / "_status.json", {"trials": [], "pieces": []})
+        for rows, k in ((trials_out, "trial"), (pieces_out, "piece")):
+            was = {r[k]: r for r in old[k + "s"]}
+            rows[:] = [was.get(r[k], r) for r in rows]
     rv = [t for t in trials_out if t["sync_reviewable"]]
     summary = {
         "dataset": ds,
@@ -350,10 +361,12 @@ def run(ds: str) -> dict:
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--dataset", nargs="*", default=DATASETS)
+    ap.add_argument("--add", action="store_true",
+                    help="only add trials and pieces the record does not hold yet; the rows it holds stay")
     a = ap.parse_args()
     print(f"{'dataset':8s} {'sync ok':>9s} {'weak':>5s} {'no':>4s} {'pieces ok':>11s} {'findings':>9s} {'no name':>8s}  passed")
     for ds in a.dataset:
-        s = run(ds)
+        s = run(ds, a.add)
         print(f"{ds:8s} {s['trials_confirmed']:>4d}/{s['trials_reviewable']:<4d} {s['trials_weak_signal']:>5d} "
               f"{s['trials_rejected']:>4d} {s['pieces_confirmed']:>5d}/{s['pieces']:<5d} {s['pieces_with_findings']:>9d} "
               f"{s['pieces_name_unconfirmed']:>8d}  {s['passed']}")

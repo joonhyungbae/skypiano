@@ -160,6 +160,10 @@ Technique*; `technique2` the drills (scale, arpeggio, octave repeat, octave
 scale, broken octave arpeggio; moderate and fast) and their applied pieces;
 `technique_extra` a scale and arpeggio programme recorded with the
 professional cohort; `graded` the Set 1 graded pieces; `free` free repertoire.
+The free pieces of four professionals (P03, P04, P06, P07; two each, added in 0.4.4)
+come with audio, MIDI and the overhead video only: their motion data do not exist,
+so they have no hand, body, kinematics or fingering files. The `modalities` column of
+`performances.csv` tells which files a performance has. P05's free piece has hand motion.
 
 ## Layout
 

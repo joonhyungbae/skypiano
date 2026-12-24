@@ -6,7 +6,8 @@
     "hand_marker": "One or more hand-motion markers/columns are missing in raw capture. Selector: trial_stems[] OR (cohort + pool_id + task), markers[]. May still be downstream-recoverable (offset model, anchor-median injection); 'recovered_in' notes that.",
     "marker_restored": "Markers/columns were missing in raw capture but are reconstructed by Stage 02 hand s02_restore_markers via an offset model from a sibling-marker pair. Selector: trial_stems[], filenames[] (csv basenames as referenced by markers.py DATASET_CONFIGS), missing_cols[]. recovery.method/target_cols/input_cols feeds the restore step.",
     "trial_skip": "An entire trial is excluded from a stage. Selector: trial_stems[], stages[].",
-    "audio_midi": "A take's audio and MIDI are not in the session recording (the recorder was paused or stopped during it); the trial keeps its motion only. Selector: trial_stems[]."
+    "audio_midi": "A take's audio and MIDI are not in the session recording (the recorder was paused or stopped during it); the trial keeps its motion only. Selector: trial_stems[].",
+    "motion_data": "Neither the hand nor the body motion of a trial exists; its audio, MIDI and video do. Selector: trial_stems[]."
   },
   "absences": [
     {
@@ -311,6 +312,28 @@
       "reason": "Body-motion capture does not exist for these trials in the raw data (user-confirmed); the released pieces ship without body.csv.",
       "since": "2026-11-16",
       "discovered_by": "Stage 12 release audit of missing files (v0.3.3 summary)"
+    },
+    {
+      "id": "240828_T9_motion_missing",
+      "kind": "motion_data",
+      "scope": {
+        "ds": "240828"
+      },
+      "selectors": {
+        "trial_stems": [
+          "240828_C0_N4_T9_P1_t1",
+          "240828_C0_N4_T9_P2_t1",
+          "240828_C0_N5_T9_P1_t1",
+          "240828_C0_N5_T9_P2_t1",
+          "240828_C0_N7_T9_P1_t1",
+          "240828_C0_N7_T9_P2_t1",
+          "240828_C0_N8_T9_P1_t1",
+          "240828_C0_N8_T9_P2_t1"
+        ]
+      },
+      "reason": "No motion file exists for the free pieces of four professionals (raw 0432, 0433, 0533, 0534, 0736, 0737, 0830, 0831; user-confirmed). They are cut from the session recording by Stage 04 s16 and released with audio, MIDI and the overhead video.",
+      "since": "2026-12-24",
+      "discovered_by": "search of the raw data"
     }
   ]
 }

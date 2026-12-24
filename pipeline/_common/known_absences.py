@@ -98,6 +98,12 @@ def is_body_absent(ds: str, trial_stem: str) -> bool:
     return body_absence_entry(ds, trial_stem) is not None
 
 
+def is_motion_absent(ds: str, trial_stem: str) -> bool:
+    """Neither hand nor body motion exists for a trial (audio, MIDI and video do)."""
+    return any(e["scope"].get("ds") == ds and trial_stem in e["selectors"].get("trial_stems", [])
+               for e in _entries("motion_data"))
+
+
 def hand_marker_status(ds: str, trial_stem: str | None = None,
                        cohort: str | None = None,
                        pool_id: str | None = None,
