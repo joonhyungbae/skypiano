@@ -192,16 +192,28 @@ metadata/pieces.csv         one row per piece window in a take: start and end
                             practice variant, not a piece, rejected), best = the
                             performance released in its piece folder
 metadata/videos.csv         one row per video clip: path, view, video_offset_s (the
-                            MIDI time shown by the clip's first frame), method
+                            MIDI time shown by the clip's first frame), clock_rate
+                            (MIDI seconds per clip second), method
 metadata/participants.csv   participant id (1-19), group, sessions
 metadata/repertoire.csv     piece id, task, title
 metadata/summary.json       counts per session, and what was left out and why
 ```
 
 Timing: audio, MIDI and motion share one clock (motion frame k at k / 120 s).
-A video clip runs on its own: MIDI time = clip time + `video_offset_s`
-(`metadata/videos.csv`, measured from the clip's own audio track against
-`audio.wav`; empty where no measurement held). From 0.3.16 the MIDI of the
+A video clip runs on its camera's clock:
+
+    MIDI time = clip time * clock_rate + video_offset_s
+
+with both numbers in `metadata/videos.csv`. The cameras of the 2024 sessions run
+0.1% off the audio clock (`clock_rate` 0.999001), 1 ms per second, or half a
+second at the end of the longest clip; `clock_rate` is 1 for the 2022 session.
+The offset is measured from the camera's audio track against the performance's
+audio. Versions before 0.4.1 had no `clock_rate`, and their offsets for the
+2022 and 2024 amateur sessions, measured clip by clip, were empty for 93 clips
+and more than 30 ms off for about one clip in ten; use the table of this
+version with the clips of any version, which have not changed. In three amateur
+takes of 2024 (P08, `240523_T9_P2_t1`, `_P3_t1`, `_P4_t1`) the video starts 0.5,
+5.4 and 1.4 s into the take. From 0.3.16 the MIDI of the
 2024 sessions carries the played timing: earlier versions held it as
 exported from the recording software, note-ons quantized to a 125 ms grid
 and note-offs moved with them.
@@ -313,11 +325,13 @@ A value is empty where a joint it needs is empty;
 (`match`; `unmatched`: no score note found; `dropped`: the match stepped back in
 the score, as in repeats, and was removed), `score_id` and
 `score_onset_quarter`; `score_id` refers to `scores/<piece>_notes.csv`. The
-scores hold the passage the performers were given. Eleven were read from the printed music by
-optical recognition and still contain recognition errors; `beethoven_moonlight_1`,
-`bach_prelude_c_wtc1` and `badarzewska_maidens_prayer` were read from the vector
-drawing of the printed page instead. 84-99% of the played notes have a score
-note, depending on the performance; trills and other ornaments have none. A note
+scores hold the passage the performers were given. Three (`beethoven_moonlight_1`,
+`bach_prelude_c_wtc1`, `badarzewska_maidens_prayer`) were read from the vector
+drawing of the printed page; the other eleven come from optical recognition and
+were corrected in 0.4.1 against the same drawing, measure by measure (89 measures;
+their `score_id` values differ from 0.4.0). Dynamics, pedal, slurs and ornament
+signs are not a reliable part of these files. 85-99% of the played notes have a score
+note, depending on the performance (97% over all); trills and other ornaments have none. A note
 printed for two voices at once is two score notes, of which one stays unmatched.
 
 ## License

@@ -381,24 +381,28 @@ and the fingering computed from it.
 `kinematics.csv` (`09_visual3d/steps/s07_release_kinematics.py`) holds segment
 centres and joint angles computed from the released filled motion.
 `score_alignment.csv` and `scores/` (`11_score_alignment/export_release.py`)
-link the notes of the graded performances to the reference scores. Eleven scores
-come from Audiveris; for the three whose recognition lost too many notes,
-`pdf_score.py` reads the notes from the vector PDF and `align_pdf_score.py`
-aligns the performances to them.
+link the notes of the graded performances to the reference scores. For three
+scores `pdf_score.py` reads the notes from the vector PDF; the other eleven come
+from Audiveris and are corrected against the same PDF, measure by measure, by
+`repair_omr_scores.py`. `align_pdf_score.py` aligns the performances to them.
+The uncorrected Audiveris scores stay in `Data/Score/set1_xml/`: the fingering
+benchmark (`graded_fingering/`) uses their score ids.
 
-Video clips are cut by their own clock, and `videos.csv` gives the offset of
-each released clip: `video_offset_s` is the MIDI-clock time shown by the clip's
-frame 0 (MIDI t = clip t + `video_offset_s`; audio, MIDI and motion share that
-clock). `measure_video_offsets.py` measures it from the clip's own audio track
-against `audio.wav` (cross-correlation; a blurred clip through its unblurred
-twin) and writes `Data/Pipeline/12_release/video_offsets.csv`, which the
-manifest step requires for every clip it lists. The 2024 clips were cut by
-SMPTE timecode, taking the timecode difference as seconds into the source
-file; the decks run 29.97 fps non-drop timecode, so a clip starts 1 ms early
-per second into its source file, on top of a constant per camera (-40 to
--95 ms). Where the correlation fails there (short repetitive drills), the per
-camera fit of that rule gives the value (`method` = `model`). The camera's own
-audio-to-picture skew is not included.
+A video clip runs on its camera's clock, and `videos.csv` ties each released clip
+to the clock of the audio, MIDI and motion: MIDI t = clip t * `clock_rate` +
+`video_offset_s`, the offset being the MIDI time shown by the clip's frame 0.
+The 2024 decks run 29.97 fps non-drop timecode while the audio clock counts
+timecode seconds, so their clips fall behind by 1 ms per second (`clock_rate` =
+1 / 1.001; 1 for `220819`). `measure_video_offsets.py` measures the offsets
+from the audio tracks (a blurred clip through its unblurred twin) and writes
+`Data/Pipeline/12_release/video_offsets.csv`, which the manifest step requires
+for every clip it lists. `240828` clips are measured one by one; they were cut by
+timecode difference taken as seconds into the source file, so a line per camera
+predicts the offset and stands in where the correlation fails (short repetitive
+drills; `method` = `model`). `220819` and `240523` clips share the placement of
+their camera recording on the take, so `take_video_offsets.py` measures it on
+the whole take (`take_audio`). The camera's own audio-to-picture skew is not
+included.
 
 The full recordings are released as well: `build_trials.py` writes every take
 of every released session, whole, to `Data/Pipeline/12_release/trials/` on the

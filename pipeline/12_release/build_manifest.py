@@ -104,11 +104,10 @@ Outputs, under Data/Release/v{version}/:
                        "unlisted" (name_note says so); practice variants keep task
                        "practice".
     videos.csv         one row per released clip: release_path, view, video_offset_s
-                       (the MIDI-clock time shown by the clip's frame 0: MIDI t = clip
-                       t + video_offset_s; measure_video_offsets.py), method (audio:
-                       measured from the clip's audio, audio_segments / audio_views:
-                       weak measurements confirmed by pieces of the clip / another view;
-                       model: 240828 timecode-cut fit where the measurement failed;
+                       and clock_rate (MIDI t = clip t * clock_rate + video_offset_s;
+                       measure_video_offsets.py), method (audio: measured from the
+                       clip's audio; model: 240828 timecode-cut fit where that failed;
+                       take_audio: 220819, 240523, measured on the whole take;
                        unmeasured: no value, video_offset_s empty)
     summary.json       counts per dataset, and what was left out and why; take
                        totals (count, hours of audio and of motion, MIDI notes)
@@ -537,6 +536,7 @@ def video_rows(manifest: list[dict]) -> list[dict]:
                  "run pipeline/12_release/measure_video_offsets.py")
     return [{"release_path": r["release_path"], "view": table[r["source_path"]]["view"],
              "video_offset_s": table[r["source_path"]]["video_offset_s"],
+             "clock_rate": table[r["source_path"]]["clock_rate"],
              "method": table[r["source_path"]]["method"]} for r in clips]
 
 

@@ -1,4 +1,4 @@
-"""Stage 11: align the graded performances of the three pdf_score.py pieces to those scores.
+"""Stage 11: align the graded performances to the released scores (pdf_score.py, repair_omr_scores.py).
 
 Same matcher and document format as align_piece_split.py. The matcher is stochastic, so an existing
 alignment is kept unless --force is given.
@@ -19,8 +19,8 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from align_piece_split import _align_job  # noqa: E402
-from export_release import PDF_ALIGNMENTS, PDF_SCORE_ROOT, PDF_SCORES  # noqa: E402
-from src.set1_alignment import SCORE_FILES, load_midi_notes, load_score_notes, match_pairs  # noqa: E402
+from export_release import PDF_ALIGNMENTS, score_file  # noqa: E402
+from src.set1_alignment import load_midi_notes, load_score_notes, match_pairs  # noqa: E402
 
 
 def main() -> None:
@@ -34,12 +34,12 @@ def main() -> None:
             if r["release_path"].endswith("/midi.mid")}
     jobs = []
     for r in csv.DictReader(open(rel / "performances.csv", encoding="utf-8")):
-        if r["task"] == "graded" and r["piece_id"] in PDF_SCORES:
+        if r["task"] == "graded":
             m = midi[r["path"]]
             out = PDF_ALIGNMENTS / r["session"] / f"{m.stem}.alignment.json"
             if a.force or not out.is_file():
                 jobs.append((r["piece_id"], m, out))
-    args = [(str(PDF_SCORE_ROOT / SCORE_FILES[p]), str(m)) for p, m, _ in jobs]
+    args = [(str(score_file(p)), str(m)) for p, m, _ in jobs]
     with ProcessPoolExecutor(8) as ex:
         for (piece, m, out), (score, _, res, err, dt) in zip(jobs, ex.map(_align_job, args)):
             if res is None:

@@ -55,10 +55,15 @@ MS={0xe12d:0xe0a4,0xe12c:0xe0a3,0xe12b:0xe0a2,0xe19e:0xe050,0xe19c:0xe062,0xe10e
 ACC={0xe260:-1,0xe261:0,0xe262:1,0xe263:2,0xe264:-2}
 FLAG={0xe240:1,0xe241:1,0xe242:2,0xe243:2,0xe190:1,0xe194:1}
 KNOWN=set(HEAD)|set(REST)|set(ACC)|set(FLAG)|{0xe050,0xe062,0xe1e7}
+def staff_space(p):
+    """Distance between staff lines: a quarter of the music font size."""
+    c=C.Counter(round(q['size'],3) for b in p.get_text('rawdict')['blocks'] for l in b.get('lines',[])
+                for q in l['spans'] for ch in q['chars'] if ord(ch['c']) in (0xe0a4,0xe12d))
+    return c.most_common(1)[0][0]/4
 def decode(k):
     d=pymupdf.open(R+FILES[k]+'.pdf'); out=[]; m0=1; unk=C.Counter()
     for p in d:
-        g,H,V,Q=page(p,MS if k=='bach' else {}); s=4.4425 if k=='bach' else 5.0
+        g,H,V,Q=page(p,MS if k=='bach' else {}); s=staff_space(p)
         ys=sorted({round(h[2],2) for h in H if h[1]-h[0]>75})
         # a staff: five lines, s apart
         st=[]; i=0
@@ -73,8 +78,8 @@ def decode(k):
         led=[h for h in H if h[1]-h[0]<16]
         sysl=[(st[i],st[i+1]) for i in range(0,len(st),2)]
         for si,(T,B) in enumerate(sysl):
-            lo=(sysl[si-1][1][4]+T[0])/2 if si else 0; hi=(B[4]+sysl[si+1][0][0])/2 if si+1<len(sysl) else 900
-            bars=sorted({round(v[0],1) for v in V if v[3]>.69 and abs(v[1]-T[0])<.8})
+            lo=(sysl[si-1][1][4]+T[0])/2 if si else 0; hi=(B[4]+sysl[si+1][0][0])/2 if si+1<len(sysl) else p.rect.height
+            bars=sorted({round(v[0],1) for v in V if v[3]>.69*s/5 and abs(v[1]-T[0])<.8})
             bb=[]
             for b in bars:
                 if bb and b-bb[-1][-1]<6: bb[-1].append(b)
@@ -100,7 +105,7 @@ def decode(k):
                 return min(c)[2],min(c)[0]
             clef={1:'G',2:'F'}; key={1:{},2:{}}
             evs=sorted(G,key=lambda x:x[0])
-            firstx=min(h[0] for h in heads)
+            firstx=min([h[0] for h in heads],default=0)
             keysig=C.Counter()
             for mi,(x0,x1) in enumerate(regs):
                 acc={1:{},2:{}}; notes=[];rests=[]
@@ -116,7 +121,7 @@ def decode(k):
                         nh=[h for h in heads if abs(h[1]-e[1])<.3 and 3<h[0]-e[0]<32]
                         if mi==0 and e[0]<firstx-10 and not (nh and min(nh)[0]-e[0]<11 and e[0]>firstx-11):
                             keysig[ACC[e[2]]]+=1; sn=1 if e[1]<(T[4]+B[0])/2 else 2; S=T if sn==1 else B
-                            stp=round((S[4]-e[1])/(s/2)); key[sn][dia(stp,'G' if sn==1 else 'F')%7]=ACC[e[2]]
+                            stp=round((S[4]-e[1])/(s/2)); key[sn][dia(stp,clef[sn])%7]=ACC[e[2]]
                         elif nh:
                             sn,_=staff_of(min(nh)[0],e[1]); S=T if sn==1 else B
                             acc[sn][dia(round((S[4]-e[1])/(s/2)),clef[sn])]=ACC[e[2]]
@@ -130,7 +135,7 @@ def decode(k):
                     elif e[2] in REST: rests.append(dict(x=e[0],y=e[1],dur=REST[e[2]],staff=1 if e[1]<(T[4]+B[0])/2 else 2))
                 # stems
                 w=6.2*s/5
-                stems=[v for v in V if .3<v[3]<.6 and lo<v[1]<hi and v[2]-v[1]>2 and x0-2<v[0]<x1]
+                stems=[v for v in V if .3*s/5<v[3]<.6 and lo<v[1]<hi and v[2]-v[1]>2 and x0-2<v[0]<x1]
                 chords={}; shared=[]
                 for n in notes:
                     c=[]
