@@ -167,6 +167,14 @@ cross-correlation, and the final offset is refined per trial from the
 fingertips' key-press activity against the MIDI onsets. `01_ingest/steps/`
 has one step per session strategy.
 
+**Checked against the keys.** Whatever set a take's offset, it is checked by two
+independent measures: the distance of the nearest fingertip to the struck key at
+each onset, and the vertical movement of the pressing finger around the onset
+compared with the performer's or session's other takes. Takes found off are moved by
+`shift_adjust_sec` in `Data/Metadata/<ds>/_alignment_review.json` (Stage 04 s06
+re-cuts the pieces, `build_trials.py` the take), and a 2024 take whose timecode
+column is wrong gets its session window from `Data/Metadata/<ds>/take_times.json`.
+
 **2024 MIDI timing.** The 2024 sessions were recorded in Logic Pro with the
 MIDI regions set to quantize 1/16, and the exported session MIDI
 (`Data/Raw/<ds>/.../MIDI/*.mid`) carries the quantized timing: every note-on

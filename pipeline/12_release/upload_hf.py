@@ -231,6 +231,22 @@ black while the head leans over the keys. An arm, or a hand at the end of the
 keyboard, can be hidden there. Please use them in place of the side views of
 earlier versions, and delete those.
 
+In 0.4.3 the motion of 17 takes, and of the 102 performances cut from them, was put back on the clock
+of the audio and MIDI. Until 0.4.2 the motion of 14 takes of 221112 (`T1_P1_t1`
+and `_t6` of C1_N11; `T1_P1_t2`, `_t3`, `_t4`, `_t6` of C1_N4; `T1_P1_t7`,
+`T1_P2_t1`, `_t2` of C1_N5; `T1_P1_t1`, `_t3`, `_t5`, `_t6` of C1_N7;
+`T1_P1_t6` of C1_N9) was 0.1 to 0.3 s off, that of `240828_T0_P2_t1` (P04)
+0.9 s early and that of `240523_T9_P3_t1` (P08) 9.4 s late; the audio and MIDI
+of `240523_T9_P10_t1` (P08) were cut 16.7 s late and now start with the motion.
+All files computed from the motion of these takes (masks, filled motion,
+kinematics, fingering) were made again; please replace them. In them,
+`hand_imputed.csv` holds only recorded values in the few frames that are new at
+the start or end of a performance (up to 0.9 s), and the first 3.5 s of the motion of
+`240523_T9_P3_t1`, which belong to playing that is not in the audio, are empty.
+Not corrected: two takes of 221112 (`T1_P1_t1` and `_t4` of C1_N5) whose motion
+seems 0.3 to 0.4 s off, where the two measures used do not agree on the amount,
+and about a dozen other takes of 221112 that seem 0.05 to 0.08 s off.
+
 From 0.3.16 the MIDI of the 2024 sessions carries the played timing: earlier versions held it as
 exported from the recording software, note-ons quantized to a 125 ms grid
 and note-offs moved with them.

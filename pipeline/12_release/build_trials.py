@@ -46,6 +46,12 @@ its source states (TimeCode start, align_shift_sec, 0). Motion before trial
 time 0 is left out; a source that starts after it gets empty leading rows. The
 TimeCode column is dropped, as in the piece files.
 
+A confirmed trial offset of Data/Metadata/{ds}/_alignment_review.json (sync ->
+shift_adjust_sec, which Stage 04 s06 applies to the pieces) moves the trial's
+rows the same way; motion_from_sec leaves the rows before that trial time
+empty (240523 P3: its first rows were captured before the recorder was wound
+back, so they belong to playing that is not in the audio).
+
 Speech muting: the audio is muted wherever the piano is not sounding by the
 trial MIDI. Kept are [onset - 0.10 s, sounding end + 0.5 s] of every note,
 where the sounding end is the note's release held on by the sustain pedal
@@ -152,6 +158,8 @@ def trials_of(ds: str) -> list[dict]:
                                         "start_sec": p["start_sec"], "end_sec": p["end_sec"]}
                                        for p in t.get("pieces", [])]
     out = []
+    rp = Path("Data/Metadata") / ds / "_alignment_review.json"
+    review = json.loads(rp.read_text(encoding="utf-8")) if rp.exists() else {}
     for mp in sorted((NORM / ds).glob("*/_mapping.json")):
         session = mp.parent.name
         if not released(ds, session):
@@ -177,6 +185,9 @@ def trials_of(ds: str) -> list[dict]:
             rec["shift_sec"] = None
             if ds == "220819":
                 rec["shift_sec"] = ((align.get(stem) or {}).get("hand") or {}).get("align_shift_sec")
+            sync = review.get("sync", {}).get(stem, {})
+            rec["nudge_rows"] = int(round((sync.get("shift_adjust_sec") or 0.0) * FPS))
+            rec["blank_rows"] = int(round((sync.get("motion_from_sec") or 0.0) * FPS))
             rec["audio_midi_absent"] = is_audio_midi_absent(ds, stem)
             out.append(rec)
     return out
@@ -244,9 +255,10 @@ def locate(src: np.ndarray, piece: np.ndarray, guess: int) -> int | None:
     return min(cands, key=lambda c: abs(c - guess)) if cands else None
 
 
-def write_motion(src: Path, shift: int, dst: Path) -> int:
+def write_motion(src: Path, shift: int, dst: Path, blank: int = 0) -> int:
     """The source rows from `shift` on (empty leading rows for a negative shift), TimeCode
-    dropped; the values are copied as text, unchanged. Returns the number of rows."""
+    dropped; the values are copied as text, unchanged, but the first `blank` rows are written
+    empty. Returns the number of rows."""
     with open(src, encoding="utf-8", newline="") as f:
         header = f.readline()
         lines = f.readlines()
@@ -256,6 +268,7 @@ def write_motion(src: Path, shift: int, dst: Path) -> int:
         lines = [ln.split(",", 1)[1] if "," in ln else eol for ln in lines]
     ncol = header.count(",") + 1
     body = lines[shift:] if shift >= 0 else [("," * (ncol - 1)) + eol] * (-shift) + lines
+    body[:blank] = [("," * (ncol - 1)) + eol] * min(blank, len(body))
     dst.parent.mkdir(parents=True, exist_ok=True)
     with open(dst, "w", encoding="utf-8", newline="") as f:
         f.write(header)
@@ -466,6 +479,8 @@ def build_trial(rec: dict) -> dict:
     else:
         (dst / "audio.wav").unlink(missing_ok=True)
 
+    if rec["blank_rows"]:
+        info["blank_rows"] = rec["blank_rows"]
     # motion
     for kind in ("hand", "body"):
         src = Path(rec[kind])
@@ -479,7 +494,7 @@ def build_trial(rec: dict) -> dict:
             expected = int(round(sh * FPS))
             guess = lambda a: int(round((a + sh) * FPS))          # noqa: E731  (anchors s03_slice)
         else:
-            expected = timecode_offset(df, rec["clock_start"]) if kind == "hand" else 0
+            expected = (timecode_offset(df, rec["clock_start"]) if kind == "hand" else 0) + rec["nudge_rows"]
             guess = lambda a: expected + frame(a)                 # noqa: E731
         located = {}
         for p in rec["pieces"]:
@@ -498,7 +513,7 @@ def build_trial(rec: dict) -> dict:
             shift = min((o for o, c in offs.items() if c == top), key=lambda o: abs(o - expected))
         else:
             shift = expected
-        n = write_motion(src, shift, dst / f"{kind}.csv")
+        n = write_motion(src, shift, dst / f"{kind}.csv", blank=rec["blank_rows"])
         if n != len(arr) - shift:
             raise RuntimeError(f"{src}: text rows and parsed rows differ")
         info["files"].append(f"{kind}.csv")
@@ -507,6 +522,9 @@ def build_trial(rec: dict) -> dict:
         info[f"{kind}_expected_offset_frames"] = expected
         info[f"{kind}_frames"] = n
         trial_arr = arr[shift:] if shift >= 0 else np.vstack([np.full((-shift, arr.shape[1]), np.nan), arr])
+        if rec["blank_rows"]:
+            trial_arr = trial_arr.copy()
+            trial_arr[:rec["blank_rows"]] = np.nan
         for ps, (k, parr, by_value) in located.items():
             c = checks[ps]
             if k is None:
@@ -591,6 +609,9 @@ def check_take_240523(info: dict) -> dict:
         if f"{kind}.csv" in info["files"]:
             t = numeric(pd.read_csv(dst / f"{kind}.csv", low_memory=False))
             s = numeric(pd.read_csv(Path(raw[kind]), low_memory=False))
+            k = info[f"{kind}_source_offset_frames"]
+            s = s[k:] if k >= 0 else np.vstack([np.full((-k, s.shape[1]), np.nan), s])
+            s[:info.get("blank_rows", 0)] = np.nan
             n = min(len(t), len(s))
             out[kind] = {"ok": len(t) == len(s) and bool(rows_equal(t[:n], s[:n]).all()),
                          "offset_frames": info[f"{kind}_source_offset_frames"]}

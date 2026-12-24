@@ -28,6 +28,7 @@ from tqdm import tqdm
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from _common.normalized_io import RAW_ROOT, session_dir, write_mapping  # noqa: E402
 from _common.logic_dequantize import played_session_midi  # noqa: E402
+from _common.take_times import take_times  # noqa: E402
 
 print = functools.partial(print, flush=True)
 
@@ -301,7 +302,8 @@ def process_session(dataset: str, sess: dict, force: bool):
         canonical_stem = f"{dataset}_{c_tok}_{n_tok}_T{task}_P{piece_no}_t1"
 
         try:
-            first_sec, last_sec, used_tc = get_trial_times(csv_path, anchor=anchor)
+            fixed = take_times(dataset, raw_stem)
+            first_sec, last_sec, used_tc = (*fixed, False) if fixed else get_trial_times(csv_path, anchor=anchor)
         except Exception as e:
             print(f"    ERR {raw_stem}: {e}")
             continue

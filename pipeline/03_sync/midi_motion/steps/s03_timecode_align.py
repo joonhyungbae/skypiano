@@ -15,6 +15,7 @@ import pretty_midi
 import sys
 sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
 from _common.logic_dequantize import played_session_midi  # noqa: E402
+from _common.take_times import take_times  # noqa: E402
 
 print = functools.partial(print, flush=True)
 
@@ -277,8 +278,9 @@ def run():
                 # Fall back to raw CSV timecodes.
                 # Last resort: MIDI-motion cross-correlation bounded by neighbor TCs.
                 try:
-                    first_sec, last_sec = get_trial_timecodes_from_hand_csv(hand_csv_path)
-                    tc_source = "stage2"
+                    fixed = take_times(dataset, stem)
+                    first_sec, last_sec = fixed or get_trial_timecodes_from_hand_csv(hand_csv_path)
+                    tc_source = "take_times.json" if fixed else "stage2"
                 except (KeyError, ValueError):
                     try:
                         first_sec, last_sec = get_trial_timecodes_from_raw(csv_path)
