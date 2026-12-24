@@ -137,6 +137,14 @@ release; 1.0.0 will be the complete one. Each version is a tag of this repositor
 Access is gated: request it on this page and agree to the license terms.
 Requests are reviewed every Monday.
 
+With access granted, one performance can be downloaded alone, for example the one with
+every kind of file (about 150 MB), with its score and the tables:
+
+```
+hf download SKY-Piano/SKY-Piano --repo-type dataset --local-dir SKY-Piano \\
+  --include "data/P07/graded/mozart_k545_1/r1/*" "scores/mozart_k545_1*" "metadata/*"
+```
+
 ## Contents of {version}
 
 | Task | Participants | Performances |
@@ -210,11 +218,20 @@ second at the end of the longest clip; `clock_rate` is 1 for the 2022 session.
 The offset is measured from the camera's audio track against the performance's
 audio. Versions before 0.4.1 had no `clock_rate`, and their offsets for the
 2022 and 2024 amateur sessions, measured clip by clip, were empty for 93 clips
-and more than 30 ms off for about one clip in ten; use the table of this
-version with the clips of any version, which have not changed. In three amateur
-takes of 2024 (P08, `240523_T9_P2_t1`, `_P3_t1`, `_P4_t1`) the video starts 0.5,
-5.4 and 1.4 s into the take. From 0.3.16 the MIDI of the
-2024 sessions carries the played timing: earlier versions held it as
+and more than 30 ms off for about one clip in ten. In 0.4.2 the video of three
+amateur takes of 2024 (P08, `240523_T9_P2_t1`, `_P3_t1`, `_P4_t1`), which started
+0.5, 5.4 and 1.4 s into the take, was cut again from the start (`_P3_t1` right.mp4
+starts 0.33 s in, where the camera did); clips downloaded before
+0.4.2 go with the table of 0.4.1.
+
+The side views of the 2024 sessions were masked again in 0.4.2: besides the
+mosaic that follows the face, the parts of the picture where a face can enter are
+black in every frame, and in left.mp4 and right.mp4 of 240828 a larger part is
+black while the head leans over the keys. An arm, or a hand at the end of the
+keyboard, can be hidden there. Please use them in place of the side views of
+earlier versions, and delete those.
+
+From 0.3.16 the MIDI of the 2024 sessions carries the played timing: earlier versions held it as
 exported from the recording software, note-ons quantized to a 125 ms grid
 and note-offs moved with them.
 

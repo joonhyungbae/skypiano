@@ -349,6 +349,13 @@ when none of its episodes is a face. A clip with a face episode is masked as
 usual, and each face episode's box is masked as well. A clip with an
 unlabelled episode is skipped.
 
+The coverage check only knows the faces a detector found, so a face cut by the
+frame edge can pass unseen. `s06_fixed_zones.py` therefore paints the zones where
+a face can enter (per session and camera, `ZONES`) black in every frame of the
+2024 side views, on top of the mosaic, and checks that every frame keeps its time
+stamp. `--timed` adds larger zones for given time intervals (240828 left and right cameras,
+while the head leans over the keys). Look at sampled frames of the result before a release.
+
 ### Release (12)
 
 `pipeline/12_release/build_manifest.py --version X.Y.Z` writes
