@@ -9,6 +9,8 @@ from pathlib import Path
 import pretty_midi
 from pydub import AudioSegment
 
+from .midi_notes import load_midi, settle
+
 
 def slice_audio(audio: AudioSegment, start_sec: float, end_sec: float, out_path: Path) -> None:
     # A window starting before the recording is padded with silence, so the
@@ -20,7 +22,7 @@ def slice_audio(audio: AudioSegment, start_sec: float, end_sec: float, out_path:
 
 
 def slice_midi(midi_path: Path, start_sec: float, end_sec: float, out_path: Path) -> None:
-    pm = pretty_midi.PrettyMIDI(str(midi_path))
+    pm = load_midi(midi_path)
     new_pm = pretty_midi.PrettyMIDI()
     duration = end_sec - start_sec
     for inst in pm.instruments:
@@ -36,4 +38,4 @@ def slice_midi(midi_path: Path, start_sec: float, end_sec: float, out_path: Path
                 ))
         new_pm.instruments.append(new_inst)
     out_path.parent.mkdir(parents=True, exist_ok=True)
-    new_pm.write(str(out_path))
+    settle(new_pm).write(str(out_path))

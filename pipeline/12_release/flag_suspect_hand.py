@@ -21,12 +21,13 @@ Writes, per released performance (performances.csv `path`):
         per performance and hand: entries flagged far / spike
 
 Usage (from the repository root):
-  python pipeline/12_release/flag_suspect_hand.py --version 0.1.0
+  python pipeline/12_release/flag_suspect_hand.py --version 0.1.0 [--takes]
 """
 from __future__ import annotations
 
 import argparse
 import csv
+from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 
 import numpy as np
@@ -63,28 +64,38 @@ def suspect_mask(raw: pd.DataFrame) -> tuple[pd.DataFrame, dict]:
     return mask, counts
 
 
+def flag(job: tuple[str, str, str]) -> list[dict]:
+    path, session, src = job
+    mask, counts = suspect_mask(pd.read_csv(src))
+    out = OUT / path
+    out.mkdir(parents=True, exist_ok=True)
+    mask.to_csv(out / "hand_suspect_mask.csv.part", index=False)
+    (out / "hand_suspect_mask.csv.part").replace(out / "hand_suspect_mask.csv")
+    return [{"path": path, "session": session, "hand": side, "far": far, "spike": spike}
+            for side, (far, spike) in counts.items()]
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--version", required=True)
+    ap.add_argument("--takes", action="store_true", help="the whole takes (data/{P}/takes/) instead of the performances")
+    ap.add_argument("--workers", type=int, default=8)
     args = ap.parse_args()
     vdir = REL / f"v{args.version}"
     source = {m["release_path"]: m["source_path"] for m in csv.DictReader(open(vdir / "manifest.csv", encoding="utf-8"))}
-    rows = []
-    for perf in csv.DictReader(open(vdir / "performances.csv", encoding="utf-8")):
-        src = source.get(f"{perf['path']}/hand.csv")
-        if not src:
-            continue
-        raw = pd.read_csv(src)
-        mask, counts = suspect_mask(raw)
-        out = OUT / perf["path"]
-        out.mkdir(parents=True, exist_ok=True)
-        mask.to_csv(out / "hand_suspect_mask.csv", index=False)
-        for side, (far, spike) in counts.items():
-            rows.append({"path": perf["path"], "session": perf["session"], "hand": side, "far": far, "spike": spike})
+    if args.takes:
+        jobs = [(p[:-len("/hand.csv")], p.split("/")[3][:6], s) for p, s in source.items()
+                if p.endswith("/hand.csv") and p.split("/")[2] == "takes"]
+    else:
+        jobs = [(p["path"], p["session"], source[f"{p['path']}/hand.csv"])
+                for p in csv.DictReader(open(vdir / "performances.csv", encoding="utf-8"))
+                if f"{p['path']}/hand.csv" in source]
+    with ProcessPoolExecutor(args.workers) as ex:
+        rows = [r for rs in ex.map(flag, jobs) for r in rs]
     summary = pd.DataFrame(rows)
-    summary.to_csv(OUT / "_summary.csv", index=False)
+    summary.to_csv(OUT / ("_summary_takes.csv" if args.takes else "_summary.csv"), index=False)
     flagged = summary[(summary.far + summary.spike) > 0]
-    print(f"{summary.path.nunique()} performances; recording-hands with flags: {len(flagged)}; "
+    print(f"{summary.path.nunique()} {'takes' if args.takes else 'performances'}; recording-hands with flags: {len(flagged)}; "
           f"entries flagged far {summary.far.sum()}, spike {summary.spike.sum()}")
     print(flagged.groupby("session")[["far", "spike"]].sum().to_string())
 

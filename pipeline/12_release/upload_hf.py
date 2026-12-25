@@ -176,7 +176,7 @@ data/P<id>/<task>/<piece>/r<n>/audio.wav    audio
                                fingering_human.csv.gz  per-note hand and finger labeled by hand (three performances)
                                hand_suspect_mask.csv.gz  1 = observed but implausible (ghost or swapped marker)
                                hand_imputed.csv.gz       hand motion with gaps filled by the model
-                               hand_imputed_mask.csv.gz  1 = value filled, 2 = filled marker never observed in the recording
+                               hand_imputed_mask.csv.gz  1 = value filled, 2 = placed from the other markers of the finger (P06)
                                fingering_imputed.csv.gz  fingering labeled from hand_imputed.csv
                                body_imputed.csv.gz       body joints after marker gap filling
                                body_imputed_mask.csv.gz  1 = present only because of gap filling, 2 = uses a marker
@@ -191,7 +191,8 @@ data/P<id>/<task>/<piece>/r<n>/audio.wav    audio
                                top.mp4      overhead video of keyboard and hands (no face in view, not masked; where available)
                                left.mp4, right.mp4, right_low.mp4  side views, faces masked (where available)
 data/P<id>/takes/<date>_<take>/audio.wav   every recorded take, whole (see below)
-                               midi.mid, hand.csv.gz, body.csv.gz (and the body fill files)
+                               midi.mid, hand.csv.gz, hand_suspect_mask.csv.gz, body.csv.gz
+                               (and the body fill files)
 scores/<piece>.mxl          reference score of a graded piece (MusicXML)
 scores/<piece>_notes.csv    its notes: score_id, onset and duration in quarters, pitch, staff, voice
 metadata/performances.csv   one row per performance: path, participant, task,
@@ -251,8 +252,7 @@ and `_t6` of C1_N11; `T1_P1_t2`, `_t3`, `_t4`, `_t6` of C1_N4; `T1_P1_t7`,
 of `240523_T9_P10_t1` (P08) were cut 16.7 s late and now start with the motion.
 All files computed from the motion of these takes (masks, filled motion,
 kinematics, fingering) were made again; please replace them. In them,
-`hand_imputed.csv` holds only recorded values in the few frames that are new at
-the start or end of a performance (up to 0.9 s), and the first 3.5 s of the motion of
+the first 3.5 s of the motion of
 `240523_T9_P3_t1`, which belong to playing that is not in the audio, are empty.
 In 0.4.5 fourteen more takes of 221112 followed: `T1_P1_t1` and `_t4` of C1_N5 (0.41 and
 0.43 s late until then) and twelve that were 0.05 to 0.08 s late (`T1_P2_t1`, `_t2` of C1_N11;
@@ -265,9 +265,26 @@ chord or ended on the first chord of the next exercise. In five takes (the secon
 one of P06, both of P07) the `loudness_variation` and `articulation_variation` exercises were divided in
 the wrong place: until 0.4.4 `articulation_variation` there held the end of the loudness exercise, and
 in P06 and P07 `loudness_variation` lacked that end. Both now hold their own exercise.
-Please replace all files of these performances (their windows in `pieces.csv` changed). In
-the four `articulation_variation` performances of P05 (r2), P06 and P07 `hand_imputed.csv` holds only
-recorded values; its gaps are not filled.
+Please replace all files of these performances (their windows in `pieces.csv` changed).
+
+**In 0.4.6 `hand_imputed.csv` was made again for every recording.** Until 0.4.5 the model also
+wrote markers that were never observed in a recording, and some of its fills had joint angles or bone
+lengths no hand has: the last finger joints of P06 were bent by up to about 100 degrees, and the fingertips
+of P10 and P11 were invented. The fills now come from a newer model and pass an anatomical check (see
+below); more values are empty. `hand_imputed_mask.csv`, `kinematics.csv`, `kinematics_mask.csv` and
+`fingering_imputed.csv` follow. Please replace these files, and check results that used filled values
+(mask 1 or 2) of earlier versions. `hand.csv` and `fingering.csv` never used the fills.
+
+In 0.4.6 the MIDI was corrected. A key press of about a millisecond had been stored so that it was read
+as held until the next time its key was struck, up to 149 s. Performances cut from such a take could
+begin with a note that was not played there (77 notes at time 0, nearly all of 221112), or hold notes that are far too
+long (a few technique performances, and the free pieces of P03, P04 and P06). These notes now
+have their own length, notes under a millisecond that were missing are back, and the fingering of
+the performances was made again. The same notes had kept parts of the audio of 57 takes from being muted (368 s in all):
+please replace `audio.wav` and `midi.mid` of the takes and delete the older ones.
+0.4.6 also cuts two performances again
+(P01 `octave_repeat_fast_x5` r1, which lacked its first two strokes, and P10 `octave_scale_fast` r1, which
+ended in the next exercise), and adds `hand_suspect_mask.csv` to the takes.
 
 From 0.3.16 the MIDI of the 2024 sessions carries the played timing: earlier versions held it as
 exported from the recording software, note-ons quantized to a 125 ms grid
@@ -304,20 +321,28 @@ recorded; drop them where 1.
 `hand_imputed.csv` (every performance with hand motion) is `hand.csv` with
 its gaps filled by a learned imputation model trained on all four sessions;
 observed values are unchanged and `hand_imputed_mask.csv` marks every filled
-value: 1 for a marker observed elsewhere in the recording, 2 for a marker never
-observed in it (its whole track comes from the model; in the 2022 sessions and
-the 2024 amateur session the thumb base marker was never placed, so its track
-is always of this kind). A fill is left empty when the frame has fewer than 5
-observed hand markers, when it breaks the recording's bone lengths by more
-than 5 mm / 10%, or when it moves faster than that marker ever does in the
-recording; implausible observations (`hand_suspect_mask.csv`) and the arm and
-keyboard reference markers are not filled. On 54 recordings of the 2022
-sessions and the 2024 amateur session held out from training, masked gaps are
-filled with a mean error of 0.7 / 1.4 / 2.2 / 3.0 / 3.3 / 4.1 mm for gaps of
-1-9 / 10-29 / 30-89 / 90-179 / 180-359 / 360+ frames (3.1 mm overall, 1.2% of
-values off by more than 20 mm), and a marker hidden for a whole recording is
-filled with a mean error of 2.6-5.9 mm depending on the marker (thumb tip
-5.9 mm).
+value. Not every gap is filled. A marker never observed in a recording stays
+empty: most fingertips of P10 and P11, the thumb base marker of the 2022
+sessions and the 2024 amateur session (it was never placed there), and single
+markers elsewhere. The one exception is P06, who had no marker on the last
+finger joint (`ID`, `MD`, `RD`, `LD`, `TD`): those are placed from the other
+markers of the same finger (mask value 2; mean error 1.4-4.1 mm by finger on the
+other professionals, who had the marker). A fill is also left empty when the
+frame has fewer than 5 observed hand markers, when it moves faster than that
+marker ever does in the recording, when it makes a joint angle or bone length
+outside the performer's measured range, or when no neighbouring marker joins it
+to an observed one. Implausible observations (`hand_suspect_mask.csv`) are
+removed first; the arm and keyboard reference markers are not filled. About 5%
+of the hand marker values stay empty (26-27% for P10 and P11).
+
+How far to trust a fill: on 54 recordings of the 2022 sessions and the 2024
+amateur session held out from training, with observed values hidden, 61% of the
+hidden values were filled, with a mean error of 0.6 / 1.1 / 1.8 / 2.4 / 2.6 / 3.4 mm
+for gaps of 1-9 / 10-29 / 30-89 / 90-179 / 180-359 / 360+ frames (2.6 mm
+overall, 0.7 to 5.7 mm by recording, 0.6% of values off by more than 20 mm). A fill can look natural and
+still be in the wrong place. For joint angles, finger spread or fingertip paths,
+use the observed values (mask 0) or check that the result holds without the
+filled ones.
 
 `body.csv` holds body joints in the Visual3D segment convention (mm, columns
 `<joint>_x|y|z`): head_top, head_base (between the two lateral head markers),
@@ -375,6 +400,9 @@ joints (0 = straight, or in line with the trunk), not Euler angles of a segment
 coordinate system. Hand values marked in `hand_suspect_mask.csv` are left out.
 A value is empty where a joint it needs is empty;
 `kinematics_mask.csv` marks values that rest on filled motion.
+It is also empty where a hand marker it needs is empty: for P10 and P11 the hand span is
+nearly always missing and the fingertip speed mostly so, and where only some
+fingertips were recorded the speed is the largest among those.
 
 `score_alignment.csv` (from 0.4.0) has the rows of `fingering.csv` with `status`
 (`match`; `unmatched`: no score note found; `dropped`: the match stepped back in

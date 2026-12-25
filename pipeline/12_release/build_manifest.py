@@ -413,6 +413,13 @@ def take_rows_full(datasets: list[str], index: dict, performance_of: dict[str, s
                     continue
                 manifest.append({"release_path": f"{base}/{name}", "source_path": f.as_posix(),
                                  "bytes": f.stat().st_size})
+        if "hand" in have:                    # implausible observations (flag_suspect_hand.py --takes)
+            f = SUSPECT / base / "hand_suspect_mask.csv"
+            if f.exists():
+                have.append("hand_suspect_mask")
+                if not listed:
+                    manifest.append({"release_path": f"{base}/hand_suspect_mask.csv", "source_path": f.as_posix(),
+                                     "bytes": f.stat().st_size})
         if "body" in have:                    # the take's filled joints and masks (Stage 07 s09 --takes)
             for m in BODY_FILL_MODALITIES:
                 f = BODY_FILL / ds / f"{stem}_{BODY_V3D[m]}.csv"

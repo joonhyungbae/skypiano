@@ -45,6 +45,7 @@ from tqdm import tqdm
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 from _common.known_absences import body_absence_entry
+from _common.midi_notes import load_midi, settle
 
 print = functools.partial(print, flush=True)
 
@@ -261,7 +262,7 @@ def detect_pieces(
 # ── Slicing functions ──
 
 def slice_midi(midi_path: Path, start: float, end: float) -> pretty_midi.PrettyMIDI:
-    pm = pretty_midi.PrettyMIDI(str(midi_path))
+    pm = load_midi(midi_path)
     new_pm = pretty_midi.PrettyMIDI()
     dur = end - start
     for inst in pm.instruments:
@@ -276,7 +277,7 @@ def slice_midi(midi_path: Path, start: float, end: float) -> pretty_midi.PrettyM
                 ni.control_changes.append(
                     pretty_midi.ControlChange(number=cc.number, value=cc.value, time=cc.time - start))
         new_pm.instruments.append(ni)
-    return new_pm
+    return settle(new_pm)
 
 
 def timecode_to_sec(tc: str) -> float:

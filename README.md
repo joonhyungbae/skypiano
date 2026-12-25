@@ -150,7 +150,7 @@ with `pipeline/NN_<stage>/run_stage.sh`; Stage 12 is run by hand.
 | 03 | `sync` | MIDI and video aligned to motion (signal cross-correlation for 2022, SMPTE timecode for 2024) | all |
 | 04 | `piece_split` | Piece windows and names; every modality cut per piece | all |
 | 05 | `alignment_qa` | Record of the by-eye sync and piece confirmations; the gate before post-processing | all |
-| 06 | `hand_imputation` | Learned gap filling of hand markers: one model on all four sessions (`240828` keeps the fill of its earlier 240828-only model, which scored the same) | `220819` `221112` `240523` `240828` |
+| 06 | `hand_imputation` | Learned gap filling of hand markers: one model on all four sessions, then an anatomical check (`s13`) | `220819` `221112` `240523` `240828` |
 | 07 | `body_imputation` | Outlier removal, training-free gap filling of body markers, released body joints | `220819` `221112` `240523` `240828` |
 | 08 | `fingering` | Per-note fingering in three tiers (see [Fingering](#fingering)) | released |
 | 09 | `visual3d` | Body segments, joints and kinematics in the Visual3D convention | released (joints, kinematics) |
@@ -441,12 +441,14 @@ of every released session, whole, to `Data/Pipeline/12_release/trials/` on the
 clock the piece cuts use (time 0 = the take's audio start; motion at 120 fps),
 with the audio muted wherever the piano is silent by the MIDI (each note kept
 from 0.1 s before its onset to 0.5 s after it stops sounding, sustain pedal
-included; 20 ms fades). It checks that cutting these files at each piece
+included; 20 ms fades). `_common/midi_notes.py` reads and writes every MIDI file: a key press
+shorter than a tick would otherwise be read back as held until its key is struck again.
+`flag_suspect_hand.py --takes` writes the takes' suspect masks. `build_trials.py` checks that cutting these files at each piece
 window reproduces the piece files. The manifest lists them as
 
 ```
 data/P<id>/takes/<session>_<take>/   one whole take, e.g. takes/240828_T1_P13_t1/
-  audio.wav  midi.mid  hand.csv  body.csv
+  audio.wav  midi.mid  hand.csv  hand_suspect_mask.csv  body.csv
 ```
 
 (221112 participants 14 and 18 have motion only; take-level video is not

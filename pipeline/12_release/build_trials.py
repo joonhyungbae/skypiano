@@ -109,6 +109,7 @@ sys.path.insert(0, str(ROOT / "paper_builders"))
 sys.path.insert(0, str(ROOT / "pipeline"))
 from participant_map import EXCLUDED_FROM_RELEASE, participant_id  # noqa: E402
 from _common.known_absences import is_audio_midi_absent  # noqa: E402
+from _common.midi_notes import load_midi, settle  # noqa: E402
 from _common.score_follow import sounding_end, sustain_spans  # noqa: E402
 
 PIPE = Path("Data/Pipeline")
@@ -322,7 +323,7 @@ def write_wav(path: Path, p, x: np.ndarray) -> None:
 def kept_spans(midi: Path, dur: float) -> list[tuple[float, float]]:
     """[onset - 0.10 s, sounding end + 0.5 s] of every note, merged, inside [0, dur]."""
     pm = pretty_midi.PrettyMIDI(str(midi))
-    notes = sorted((n.start, n.end) for i in pm.instruments for n in i.notes)
+    notes = sorted((n.start, n.end) for i in pm.instruments for n in i.notes if 21 <= n.pitch <= 108)   # piano keys
     if not notes:
         return []
     onsets = [s for s, _ in notes]
@@ -360,12 +361,11 @@ def gain_curve(n: int, rate: int, spans: list[tuple[float, float]]) -> np.ndarra
 
 def write_midi(src: Path, dst: Path) -> int:
     """Notes and control changes of the source at its resolution (120 BPM); returns the note count."""
-    pm = pretty_midi.PrettyMIDI(str(src))
+    pm = load_midi(src)
     tempos = pm.get_tempo_changes()[1]
     if len(tempos) and any(abs(t - 120.0) > 1e-6 for t in tempos):
         raise ValueError(f"{src}: tempo {tempos} (expected 120 BPM)")
     out = pretty_midi.PrettyMIDI(resolution=pm.resolution, initial_tempo=120.0)
-    n = 0
     for inst in pm.instruments:
         ni = pretty_midi.Instrument(program=inst.program, is_drum=inst.is_drum,
                                     name=inst.name if inst.name.isascii() else "")
@@ -373,11 +373,10 @@ def write_midi(src: Path, dst: Path) -> int:
                     for x in inst.notes if x.end > x.start]
         ni.control_changes = [pretty_midi.ControlChange(number=c.number, value=c.value, time=c.time)
                               for c in inst.control_changes]
-        n += len(ni.notes)
         out.instruments.append(ni)
     dst.parent.mkdir(parents=True, exist_ok=True)
-    out.write(str(dst))
-    return n
+    settle(out).write(str(dst))
+    return sum(len(i.notes) for i in out.instruments)
 
 
 def notes(path: Path) -> list[tuple[int, float, float]]:
@@ -393,7 +392,9 @@ def check_midi(trial_notes, piece: Path, a: float, b: float) -> dict:
     got = sorted((n.pitch, n.start, n.end) for i in pm.instruments for n in i.notes)
     tol = max(MIDI_TOL_S, 0.5 * 60.0 / (120.0 * pm.resolution) + 1e-9)
     tps = 2.0 * pm.resolution
-    want = sorted((p, max(0.0, s - a), min(b - a, e - a)) for p, s, e in trial_notes if s < b and e > a)
+    tick = 1.0 / tps                      # midi_notes.settle keeps a note at least one tick long
+    want = sorted((p, max(0.0, s - a), max(min(b - a, e - a), max(0.0, s - a) + tick))
+                  for p, s, e in trial_notes if s < b and e > a)
     used = [False] * len(want)
     err, artifacts = 0.0, 0
     by_pitch: dict[int, list[int]] = {}
