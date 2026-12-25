@@ -33,7 +33,9 @@ or any cut the reviewer called not a piece; `not_a_piece` gives which / near_mat
 -- mean cost <= 0.15, first and last chords sharing most notes; kept apart so it
 can be reviewed as a group / session_silence: a free piece
 recorded without motion, cut from the session recording between silences of 10 s
-or more and named from its notes, Stage 04 s16; no reviewer judged it). A dataset passes
+or more and named from its notes, Stage 04 s16; no reviewer judged it / notes_checked: a cut no
+automatic check settles, compared note by note with the other performers' and listed with the reason in
+Metadata/{ds}/_notes_checked.json; no reviewer judged it either). A dataset passes
 when every trial with hand motion and every piece is confirmed. A take-level
 dataset (TAKE_LEVEL_DATASETS: free repertoire released as whole takes) passes
 on its trials alone; its pieces are still listed but do not gate it. In a
@@ -190,6 +192,7 @@ def run(ds: str, keep: bool = False) -> dict:
     review = read_json(META / ds / "_alignment_review.json", {})
     sync, verdicts = review.get("sync", {}), review.get("reviews", {})
     manual = read_json(PIECES / ds / "_pieces_manual.json", {})
+    checked = read_json(META / ds / "_notes_checked.json", {})
     wins = piece_windows(ds)
     trials_out, pieces_out = [], []
     for mp in sorted((NORM / ds).glob("*/_mapping.json")):
@@ -277,6 +280,10 @@ def run(ds: str, keep: bool = False) -> dict:
         p["near_cost"] = nm.get("cost")
         if nm.get("match"):
             p["boundary_confirmed_by"] = "near_match"      # the right stretch, played with slips
+            p["name_confirmed"] = True
+            p["confirmed"] = True
+        elif p["piece"] in checked:
+            p["boundary_confirmed_by"] = "notes_checked"
             p["name_confirmed"] = True
             p["confirmed"] = True
     # unnamed cuts that are not pieces: a handful of notes, or a stretch of the piece next to

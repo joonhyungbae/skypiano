@@ -235,6 +235,13 @@ black while the head leans over the keys. An arm, or a hand at the end of the
 keyboard, can be hidden there. Please use them in place of the side views of
 earlier versions, and delete those.
 
+In 0.4.5 the mosaic of the side views was closed over time. Until 0.4.4 it could shrink
+for a few frames at a time and leave an ear, the neck, hair or, rarely, part of the lower face
+uncovered. Every frame of the side views of 220819, of right.mp4 and right_low.mp4 of 240828 and
+of right.mp4 of 240523 was checked, and 1,104 clips were made again (their frames and time stamps are
+unchanged). An arm or a few keys next to the head can be mosaicked for a moment. Please
+replace the side views (left.mp4, right.mp4, right_low.mp4) of earlier versions, and delete those.
+
 In 0.4.3 the motion of 17 takes, and of the 102 performances cut from them, was put back on the clock
 of the audio and MIDI. Until 0.4.2 the motion of 14 takes of 221112 (`T1_P1_t1`
 and `_t6` of C1_N11; `T1_P1_t2`, `_t3`, `_t4`, `_t6` of C1_N4; `T1_P1_t7`,
@@ -247,9 +254,20 @@ kinematics, fingering) were made again; please replace them. In them,
 `hand_imputed.csv` holds only recorded values in the few frames that are new at
 the start or end of a performance (up to 0.9 s), and the first 3.5 s of the motion of
 `240523_T9_P3_t1`, which belong to playing that is not in the audio, are empty.
-Not corrected: two takes of 221112 (`T1_P1_t1` and `_t4` of C1_N5) whose motion
-seems 0.3 to 0.4 s off, where the two measures used do not agree on the amount,
-and about a dozen other takes of 221112 that seem 0.05 to 0.08 s off.
+In 0.4.5 fourteen more takes of 221112 followed: `T1_P1_t1` and `_t4` of C1_N5 (0.41 and
+0.43 s late until then) and twelve that were 0.05 to 0.08 s late (`T1_P2_t1`, `_t2` of C1_N11;
+`T1_P2_t2` of C1_N3; `T1_P1_t5`, `T1_P2_t1`, `_t2` of C1_N4; `T1_P1_t2`, `_t5`, `_t6` of C1_N5;
+`T1_P1_t5`, `T1_P2_t1`, `_t2` of C1_N9). Most takes of C1_N2 and C1_N3 have too little hand
+motion to be checked this way.
+
+0.4.5 also cut 28 technique performances of 240828 again. Some began just after their first
+chord or ended on the first chord of the next exercise. In five takes (the second of P03 and P05, the
+one of P06, both of P07) the `loudness_variation` and `articulation_variation` exercises were divided in
+the wrong place: until 0.4.4 `articulation_variation` there held the end of the loudness exercise, and
+in P06 and P07 `loudness_variation` lacked that end. Both now hold their own exercise.
+Please replace all files of these performances (their windows in `pieces.csv` changed). In
+the four `articulation_variation` performances of P05 (r2), P06 and P07 `hand_imputed.csv` holds only
+recorded values; its gaps are not filled.
 
 From 0.3.16 the MIDI of the 2024 sessions carries the played timing: earlier versions held it as
 exported from the recording software, note-ons quantized to a 125 ms grid

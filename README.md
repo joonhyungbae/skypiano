@@ -167,10 +167,12 @@ cross-correlation, and the final offset is refined per trial from the
 fingertips' key-press activity against the MIDI onsets. `01_ingest/steps/`
 has one step per session strategy.
 
-**Checked against the keys.** Whatever set a take's offset, it is checked by two
-independent measures: the distance of the nearest fingertip to the struck key at
-each onset, and the vertical movement of the pressing finger around the onset
-compared with the performer's or session's other takes. Takes found off are moved by
+**Checked against the keys.** Whatever set a take's offset, it is checked by three
+measures: the distance of the nearest fingertip to the struck key at
+each onset, the vertical movement of the pressing finger around the onset
+compared with the performer's or session's other takes, and the speed of all fingertips
+against the onsets (`03_sync/midi_motion/steps/s06_press_speed_check.py`, zeroed on the timecoded
+takes of `240828`), which also settles takes where the first is flat. Takes found off are moved by
 `shift_adjust_sec` in `Data/Metadata/<ds>/_alignment_review.json` (Stage 04 s06
 re-cuts the pieces, `build_trials.py` the take), and a 2024 take whose timecode
 column is wrong gets its session window from `Data/Metadata/<ds>/take_times.json`.
@@ -179,6 +181,10 @@ column is wrong gets its session window from `Data/Metadata/<ds>/take_times.json
 takes by the motion. `04_piece_split/steps/s16_free_no_motion.py` cuts their audio and MIDI from the session
 recording between silences; Stage 05 records them with `--add` as `session_silence`, which is not a
 reviewer's verdict.
+
+**Cuts no check settles.** `Data/Metadata/<ds>/_notes_checked.json` lists pieces that Stage 05 cannot
+confirm by itself and that were compared note by note with the other performers', each with the reason;
+the release gives `notes_checked` as their `confirmed_by`. No reviewer judged them.
 
 **2024 MIDI timing.** The 2024 sessions were recorded in Logic Pro with the
 MIDI regions set to quantize 1/16, and the exported session MIDI
@@ -368,6 +374,12 @@ a face can enter (per session and camera, `ZONES`) black in every frame of the
 2024 side views, on top of the mosaic, and checks that every frame keeps its time
 stamp. `--timed` adds larger zones for given time intervals (240828 left and right cameras,
 while the head leans over the keys). Look at sampled frames of the result before a release.
+
+`--head-shape` cuts the head out of each frame on its own, so the mosaic can shrink for a few frames and
+leave an ear or the neck sharp, which sampled frames and the coverage check both miss. `s07_hold_mask.py`
+runs last: it reads the mosaic back from the clip on its 24 px grid, and masks a cell that is masked within
+30 frames before and after. `--scan-only` lists what is still open, as `[frame, cells, x, y, w, h]`; much of it
+is arm, keys or background, so look at the largest patch of each clip. Needs the unmasked clip.
 
 ### Release (12)
 
