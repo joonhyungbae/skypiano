@@ -286,6 +286,12 @@ please replace `audio.wav` and `midi.mid` of the takes and delete the older ones
 (P01 `octave_repeat_fast_x5` r1, which lacked its first two strokes, and P10 `octave_scale_fast` r1, which
 ended in the next exercise), and adds `hand_suspect_mask.csv` to the takes.
 
+0.4.7 names five of the ten free takes of the 2024 amateur session (P08, `240523_T9_P6_t1` to
+`_P10_t1`) in `performances.csv`, `pieces.csv` and `repertoire.csv`. Their session log holds no names: the pieces
+were identified by aligning the notes with named performances and score excerpts. Each take is part of
+a movement. The other five hold short practice fragments and stay unnamed, except for two fragments of
+`240523_T9_P2_t1` in `pieces.csv`. No data file changed.
+
 From 0.3.16 the MIDI of the 2024 sessions carries the played timing: earlier versions held it as
 exported from the recording software, note-ons quantized to a 125 ms grid
 and note-offs moved with them.

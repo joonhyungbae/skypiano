@@ -210,6 +210,22 @@ EXTRA_240828 = re.compile(r"^((C|Db) Major (Scale|Arpeggio|Octave Scale)( \(3 oc
                           r"|Loudness Variation|Articulation Variation)$")
 
 
+def name_free_takes(table: list[dict], pieces: list[dict], titles: dict[tuple, str]) -> None:
+    """Piece names of the takes released whole (240523), from Data/Metadata/240523/free_pieces.json. Set in the
+    tables only: the Stage 06 folders are keyed by the unnamed take order (take01, ...)."""
+    known = read_json(Path("Data/Metadata/240523/free_pieces.json"), {})
+    takes, windows = known.get("takes", {}), known.get("windows", {})
+    for r in table:
+        if t := takes.get(r["source_take"]) if r["session"] in TAKE_LEVEL else None:
+            r["piece_id"] = t["piece_id"]
+            titles.setdefault((r["task"], t["piece_id"]), t["title"])
+    for r in pieces:
+        if t := takes.get(r["source_piece"]):
+            r.update(piece_id=t["piece_id"], name=t["title"], name_note=f"whole take; {t['note']}; named from the notes")
+        elif t := windows.get(r["source_piece"]):
+            r.update(piece_id=t["piece_id"], name=t["title"], name_note=f"{t['note']}; named from the notes")
+
+
 def slug(text: str) -> str:
     return re.sub(r"[^a-z0-9]+", "_", text.lower()).strip("_")
 
@@ -675,6 +691,7 @@ def main():
         take_manifest, takes, take_totals = take_rows_full(dss, index, performance_of)
         manifest += take_manifest
         pieces = pieces_table(dss, index, best, performance_of)
+        name_free_takes(table, pieces, titles)
         for r in takes:                                # participants released through their takes only
             p = participants.setdefault(r["participant_id"], {"participant_id": r["participant_id"],
                                                               "group": r["group"], "sessions": set()})
