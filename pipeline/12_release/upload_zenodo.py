@@ -48,7 +48,7 @@ ROOT = Path(__file__).resolve().parents[2]
 REL = Path("Data/Release")
 LICENSE = REL / "LICENSE.txt"
 API = "https://zenodo.org/api"
-META_TABLES = ("performances.csv", "participants.csv", "repertoire.csv")
+META_TABLES = ("performances.csv", "participants.csv", "repertoire.csv", "takes.csv", "pieces.csv", "videos.csv")
 STORED = {".wav", ".mid", ".gz"}              # already compact; data CSVs come as gzip copies (gz_store.py)
 
 TITLE = "SKY-Piano: A Multimodal Piano Performance Dataset"
@@ -74,15 +74,22 @@ def description(version: str, summary: dict, perf: list[dict], terms: str) -> st
     rows = "".join(
         f"<tr><td>{t}</td><td>{len({r['participant_id'] for r in perf if r['task'] == t})}</td>"
         f"<td>{sum(r['task'] == t for r in perf)}</td></tr>" for t in TASKS if any(r["task"] == t for r in perf))
-    return f"""<p>A multimodal piano performance dataset: audio, MIDI, and hand and body motion capture,
-synchronized per performance. This is version {version}, a pre-1.0 release.</p>
-<p>Files: one zip per participant (<code>SKY-Piano_v{version}_P&lt;id&gt;.zip</code>) holding
-<code>data/P&lt;id&gt;/&lt;task&gt;/&lt;piece&gt;/r&lt;n&gt;/</code> with <code>audio.wav</code>,
-<code>midi.mid</code>, <code>hand.csv</code> and <code>body.csv</code> (motion at 120 fps, frame 0 = time 0
-of the audio and MIDI); free repertoire is given by whole take (<code>free/take&lt;nn&gt;/</code>).
-<code>performances.csv</code>, <code>participants.csv</code> and <code>repertoire.csv</code> describe every
-performance, participant (ids 1-19) and piece. The same release is on Hugging Face:
-https://huggingface.co/datasets/SKY-Piano/SKY-Piano</p>
+    stage = ", a pre-1.0 release" if version.startswith("0.") else ""
+    return f"""<p>A multimodal piano performance dataset of 19 pianists (7 professional, 12 amateur): audio, MIDI,
+hand and body motion capture, multi-view video, scores, body kinematics and per-note fingering,
+synchronized per performance. This is version {version}{stage}.</p>
+<p>Files: one zip per participant (<code>SKY-Piano_v{version}_P&lt;id&gt;.zip</code>) and one with the
+scores (<code>SKY-Piano_v{version}_scores.zip</code>). Unzipped into one folder they give the layout of the
+Hugging Face repository: <code>data/P&lt;id&gt;/&lt;task&gt;/&lt;piece&gt;/r&lt;n&gt;/</code> holds one performance,
+<code>data/P&lt;id&gt;/takes/</code> the whole takes, <code>scores/</code> the MusicXML scores. CSV files under
+<code>data/</code> are gzip-compressed. Motion is at 120 fps, and frame 0 is time 0 of the audio and MIDI; the clock of
+each video clip is in <code>videos.csv</code>.</p>
+<p><code>performances.csv</code>, <code>takes.csv</code>, <code>pieces.csv</code>, <code>participants.csv</code>,
+<code>repertoire.csv</code> and <code>videos.csv</code> describe the content. Not every performance has every
+modality (column <code>modalities</code>): video covers participants 1 to 9,
+two amateurs were recorded without audio and MIDI, and the free pieces of four professionals have no motion.
+Values filled by a model are marked in the mask files and are estimates, not measurements. The files are described in
+full in the dataset card: https://huggingface.co/datasets/SKY-Piano/SKY-Piano</p>
 <table><tr><th>Task</th><th>Participants</th><th>Performances</th></tr>{rows}</table>
 <p>{summary['performances']} performances, {summary['bytes'] / 1e9:.1f} GB.</p>
 <h3>License</h3>
@@ -147,8 +154,8 @@ def main():
         "creators": [{"name": n} for n in CREATORS],
         "license": "cc-by-nc-nd-4.0",
         "access_right": "restricted",
-        "access_conditions": "Access is granted under CC BY-NC-ND 4.0 with the Additional Permission for "
-                             "Research Use below; the access-request process is being finalized.\n\n" + terms,
+        "access_conditions": "Please state your name, affiliation and intended use. Access is granted under "
+                             "CC BY-NC-ND 4.0 with the Additional Permission for Research Use below.\n\n" + terms,
         "keywords": ["piano", "motion capture", "MIDI", "music performance", "multimodal"],
         "related_identifiers": [{"identifier": u, "relation": rel} for u, rel in LINKS.items()],
         "prereserve_doi": True,

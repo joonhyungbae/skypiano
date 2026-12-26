@@ -370,7 +370,7 @@ def write_midi(src: Path, dst: Path) -> int:
         ni = pretty_midi.Instrument(program=inst.program, is_drum=inst.is_drum,
                                     name=inst.name if inst.name.isascii() else "")
         ni.notes = [pretty_midi.Note(velocity=x.velocity, pitch=x.pitch, start=x.start, end=x.end)
-                    for x in inst.notes if x.end > x.start]
+                    for x in inst.notes if x.end > x.start and 21 <= x.pitch <= 108]   # piano keys
         ni.control_changes = [pretty_midi.ControlChange(number=c.number, value=c.value, time=c.time)
                               for c in inst.control_changes]
         out.instruments.append(ni)

@@ -105,6 +105,8 @@ def card(version: str, summary: dict, perf: list[dict], license_text: str | None
     rows = "\n".join(
         f"| {t} | {len({r['participant_id'] for r in perf if r['task'] == t})} "
         f"| {sum(r['task'] == t for r in perf)} |" for t in TASKS if any(r["task"] == t for r in perf))
+    stage = ("This is a pre-1.0 release; 1.0.0 will be the complete one." if version.startswith("0.")
+             else "This is the complete release.")
     return f"""---
 pretty_name: SKY-Piano
 license: cc-by-nc-nd-4.0
@@ -128,8 +130,7 @@ extra_gated_fields:
 # SKY-Piano (version {version})
 
 A multimodal piano performance dataset: audio, MIDI, hand and body motion
-capture and per-note fingering, synchronized per performance. This is a pre-1.0
-release; 1.0.0 will be the complete one. Each version is a tag of this repository (`v0.1.0`,
+capture and per-note fingering, synchronized per performance. {stage} Each version is a tag of this repository (`v0.1.0`,
 `v0.1.1`, ...).
 
 ## Access
@@ -280,7 +281,7 @@ as held until the next time its key was struck, up to 149 s. Performances cut fr
 begin with a note that was not played there (77 notes at time 0, nearly all of 221112), or hold notes that are far too
 long (a few technique performances, and the free pieces of P03, P04 and P06). These notes now
 have their own length, notes under a millisecond that were missing are back, and the fingering of
-the performances was made again. The same notes had kept parts of the audio of 57 takes from being muted (368 s in all):
+the performances was made again. The same notes had kept parts of the audio of 33 takes from being muted (368 s in all):
 please replace `audio.wav` and `midi.mid` of the takes and delete the older ones.
 0.4.6 also cuts two performances again
 (P01 `octave_repeat_fast_x5` r1, which lacked its first two strokes, and P10 `octave_scale_fast` r1, which
@@ -291,6 +292,14 @@ ended in the next exercise), and adds `hand_suspect_mask.csv` to the takes.
 were identified by aligning the notes with named performances and score excerpts. Each take is part of
 a movement. The other five hold short practice fragments and stay unnamed, except for two fragments of
 `240523_T9_P2_t1` in `pieces.csv`. No data file changed.
+
+0.4.8 replaces `audio.wav` and `midi.mid` of one take, `220819_T1_P1_t2` of P01. Its MIDI held one false
+note below the keyboard's range, and 19 s of the audio under it had not been muted. Please replace both
+files and delete the older ones. No other data file changed.
+
+The paper names fifteen graded pieces; the recordings hold fourteen. Nobody played Wyman's Silvery Waves or
+Mozart's Variations K. 265, and one recorded piece is not in the paper's list: Badarzewska's
+The Maiden's Prayer.
 
 From 0.3.16 the MIDI of the 2024 sessions carries the played timing: earlier versions held it as
 exported from the recording software, note-ons quantized to a 125 ms grid
