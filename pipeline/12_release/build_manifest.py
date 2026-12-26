@@ -82,7 +82,8 @@ review-passed record), and per-note
 fingering labeled from the raw hand motion (Stage 08 step 04,
 Data/Pipeline/08_fingering/Notes/raw/{ds}/{stem}.csv -> fingering.csv), and,
 where the audit labeled a performance by hand, those labels (Stage 08 step 05,
-Notes/human/{ds}/{stem}.csv -> fingering_human.csv).
+Notes/human/{ds}/{stem}.csv -> fingering_human.csv). contact.csv (Stage 08 step 06,
+Contact/<release path>/contact.csv) is the key each finger holds, frame by frame.
 
 Outputs, under Data/Release/v{version}/:
     manifest.csv       release_path, source_path, bytes
@@ -172,6 +173,7 @@ PIECE_SOURCES = {"audio": ".wav", "midi": ".mid", "hand": "_hand.csv", "body": "
 BLURRED = PIPE / "10_face_blur"
 FINGERING = PIPE / "08_fingering" / "Notes" / "raw"
 FINGERING_IMPUTED = PIPE / "08_fingering" / "Notes" / "imputed"
+CONTACT = PIPE / "08_fingering" / "Contact"             # <release path>/contact.csv (Stage 08 step 06)
 FINGERING_HUMAN = PIPE / "08_fingering" / "Notes" / "human"    # Stage 08 step 05: the audit labels
 IMPUTED = PIPE / "06_hand_imputation" / "Release"       # <model tag>/<release path>/hand_imputed*.csv
 SUSPECT = PIPE / "06_hand_imputation" / "Suspect"       # <release path>/hand_suspect_mask.csv (flag_suspect_hand.py)
@@ -189,6 +191,7 @@ for _m in SIDE_VIEWS:
     MODALITIES[_m] = f"{_m}.mp4"
 MODALITIES["fingering"] = "fingering.csv"
 MODALITIES["fingering_human"] = "fingering_human.csv"
+MODALITIES["contact"] = "contact.csv"
 MODALITIES["hand_imputed"] = "hand_imputed.csv"
 MODALITIES["hand_imputed_mask"] = "hand_imputed_mask.csv"
 MODALITIES["fingering_imputed"] = "fingering_imputed.csv"
@@ -198,7 +201,7 @@ for _m in BODY_FILL_MODALITIES:
     MODALITIES[_m] = f"{_m}.csv"
 for _m in ("kinematics", "kinematics_mask", "score_alignment"):
     MODALITIES[_m] = f"{_m}.csv"
-OPTIONAL = {"top", *SIDE_VIEWS, "kinematics", "kinematics_mask", "score_alignment", "fingering", "fingering_human", "hand_imputed", "hand_imputed_mask", "fingering_imputed", "hand_suspect_mask",
+OPTIONAL = {"top", *SIDE_VIEWS, "kinematics", "kinematics_mask", "score_alignment", "fingering", "fingering_human", "contact", "hand_imputed", "hand_imputed_mask", "fingering_imputed", "hand_suspect_mask",
             *BODY_FILL_MODALITIES}
 IMPUTED_MODALITIES = ("hand_imputed", "hand_imputed_mask", "fingering_imputed")
 SESSION_ORDER = ["220819", "221112", "240523", "240828"]
@@ -626,7 +629,8 @@ def main():
             if not t:
                 sys.exit(f"{r['piece']}: not in {TRIALS / '_trials.json'}; run build_trials.py")
         (performance_of if r["level"] == "take" else best)[r["piece"]] = base
-        r["src"] = {**r["src"], "hand_suspect_mask": SUSPECT / key / "hand_suspect_mask.csv"}
+        r["src"] = {**r["src"], "hand_suspect_mask": SUSPECT / key / "hand_suspect_mask.csv",
+                    "contact": CONTACT / base / "contact.csv"}
         # body: Visual3D joints of the piece or whole take (Stage 07 s09; prefix = piece stem or trial stem)
         r["src"] = {**r["src"], **{m: BODY_FILL / r["dataset"] / f"{r['piece']}_{v}.csv" for m, v in BODY_V3D.items()}}
         if r["cat"] == "graded":

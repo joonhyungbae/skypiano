@@ -37,7 +37,7 @@ difficulty and expertise.
 <tr>
 <td width="33%" valign="top"><b>Measured, not estimated</b><br>Hand (23 markers per side) and body motion from optical mocap at 120 Hz, frame-synchronized with audio, Disklavier MIDI and up to four camera views.</td>
 <td width="33%" valign="top"><b>Controlled repertoire</b><br>Fink technique exercises, scale and arpeggio drills and graded pieces played by every performer of a group, plus free repertoire.</td>
-<td width="33%" valign="top"><b>Fingering from mocap</b><br>Geometric scoring, z-onset refinement and a BiLSTM fill label every note, with the ambiguity of each label kept.</td>
+<td width="33%" valign="top"><b>Fingering from mocap</b><br>Geometric scoring and a BiLSTM fill label every note, with the ambiguity of each label kept.</td>
 </tr>
 </table>
 
@@ -312,7 +312,7 @@ placements.
 ### Fingering
 
 `pipeline/08_fingering` labels every MIDI note with a hand and finger from the
-measured fingertips, following the three tiers of the paper:
+measured fingertips. The paper describes three tiers; from 0.4.9 the release uses A and C:
 
 - **Tier A** (`src/fingering_mocap.py`): geometric scoring adapted from
   PianoVAM. Each key is a 3D rectangle in a keyboard frame anchored on the
@@ -320,7 +320,8 @@ measured fingertips, following the three tiers of the paper:
   over frames below the press depth, and a note is labeled when exactly one
   finger is a strong candidate. Multi- and no-candidate notes are kept with an
   explicit flag.
-- **Tier B** (same module): z-onset refinement. Within ±25 ms of the onset, a
+- **Tier B** (same module, only with `s04 --z-tier`; in releases up to 0.4.8): z-onset refinement.
+  It agreed with 54% of the human labels, so its notes now go to Tier C. Within ±25 ms of the onset, a
   multi-candidate note goes to the lowest fingertip if it leads the runner-up
   by at least 5 mm; a no-candidate note is rescued with a relaxed key region
   but a strict press depth.
@@ -333,8 +334,9 @@ measured fingertips, following the three tiers of the paper:
 | s01 | `steps/s01_pseudo_fingering.py` | Tiers A and B per piece → `Data/Pipeline/08_fingering/Fingering/` |
 | s02 | `steps/s02_export_annotations.py` | Human verdicts from the annotation tool → release annotation file |
 | s03 | `steps/s03_train_tier_c.py` | Train Tier C on SKY-Piano Tier A labels plus PIG (Nakamura et al. 2020, obtained separately) |
-| s04 | `steps/s04_release_fingering.py` | `fingering.csv` per released performance, Tiers A → B → C |
-| s05 | `steps/s05_human_fingering.py` | `fingering_human.csv`: the audit's hand labels, matched to the release notes |
+| s04 | `steps/s04_release_fingering.py` | `fingering.csv` per released performance, Tiers A → C |
+| s05 | `steps/s05_human_fingering.py` | `fingering_human.csv`: the audit's human labels, matched to the release notes |
+| s06 | `steps/s06_contact_labels.py` | `contact.csv`: the key each finger holds, frame by frame (run separately, after s04) |
 
 `run_stage.sh --version X.Y.Z --hand raw|imputed` runs s01, s02, s04 and s05;
 training runs only when asked (`STEPS="s03" ./run_stage.sh`). The released
@@ -342,7 +344,10 @@ Tier C weights were trained with `--data mix` (84.3% recovery of held-out
 Tier A labels); `s03` refuses to overwrite existing weights without
 `--overwrite`. The annotation tool in `web/annotate` shows a piece's piano
 roll, top-view video and 3D hand markers and records a finger per note; the
-paper's 2,269-note audit was labeled with it. Those labels are released as
+paper's 2,269-note audit was labeled with it: starting from the automatic
+fingering, a person checked and labeled every note while watching the video and
+the motion. Over all these notes `fingering.csv` of 0.4.9 agrees with the labels on
+82.1% (Tier A 88.0%). The paper's 94.5% belongs to the automatic fingering at that time. Those labels are released as
 `fingering_human.csv` (`note_idx`, `onset`, `offset`, `pitch`, `hand`,
 `finger`; same notes and order as `fingering.csv`) for the three audited
 performances: P04 `clementi_op36_no1`, P06 `schubert_impromptu_op90_no4` and
@@ -390,7 +395,7 @@ nothing is copied), `performances.csv`, `participants.csv`, `repertoire.csv`,
 
 ```
 data/P<id>/<task>/<piece>/r<n>/      one performance (free repertoire: its take folder, below)
-  audio.wav  midi.mid  hand.csv  body.csv  fingering.csv  [top.mp4]  [fingering_human.csv]
+  audio.wav  midi.mid  hand.csv  body.csv  fingering.csv  [top.mp4]  [fingering_human.csv]  [contact.csv]
   [hand_imputed.csv  hand_imputed_mask.csv  fingering_imputed.csv]
   [body_imputed.csv  body_imputed_mask.csv  body_suspect_mask.csv]
   [kinematics.csv  kinematics_mask.csv]  [score_alignment.csv]

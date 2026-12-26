@@ -174,7 +174,8 @@ data/P<id>/<task>/<piece>/r<n>/audio.wav    audio
                                hand.csv.gz  hand motion, 120 fps
                                body.csv.gz  body joints (Visual3D-style), 120 fps, unfilled
                                fingering.csv.gz  per-note hand and finger, from the raw motion
-                               fingering_human.csv.gz  per-note hand and finger labeled by hand (three performances)
+                               fingering_human.csv.gz  per-note hand and finger checked and labeled by a person (three performances)
+                               contact.csv.gz    key held by each finger, 120 fps, computed from MIDI, fingering and motion
                                hand_suspect_mask.csv.gz  1 = observed but implausible (ghost or swapped marker)
                                hand_imputed.csv.gz       hand motion with gaps filled by the model
                                hand_imputed_mask.csv.gz  1 = value filled, 2 = placed from the other markers of the finger (P06)
@@ -297,6 +298,20 @@ a movement. The other five hold short practice fragments and stay unnamed, excep
 note below the keyboard's range, and 19 s of the audio under it had not been muted. Please replace both
 files and delete the older ones. No other data file changed.
 
+0.4.9 makes the automatic fingering again and adds `contact.csv`. Notes that the fingertip positions leave
+open are no longer decided by fingertip height at the onset (tier B of the paper), which agreed with only
+54% of the human labels (62% in `fingering_imputed.csv`); the learned model fills them (tier C). 6.0% of the notes in `fingering.csv` and 4.7% in
+`fingering_imputed.csv` have another finger. Tier A notes and all other data files are unchanged. Agreement
+with `fingering_human.csv`, over all 2,269 notes of the three performances:
+
+| | 0.4.8 | 0.4.9 | 0.4.9 tier A | 0.4.9 tier C |
+|---|---|---|---|---|
+| `fingering.csv` | 79.4% | 82.1% | 88.0% | 65.6% |
+| `fingering_imputed.csv` | 82.6% | 83.5% | 87.9% | 67.4% |
+
+The paper reports 94.5% strict precision over 94.0% of these notes. That figure belongs to the automatic
+fingering at the time of the paper, not to these files; use the table for this release.
+
 The paper names fifteen graded pieces; the recordings hold fourteen. Nobody played Wyman's Silvery Waves or
 Mozart's Variations K. 265, and one recorded piece is not in the paper's list: Badarzewska's
 The Maiden's Prayer.
@@ -317,16 +332,23 @@ as recorded (`audio_muted` in `takes.csv`). Two amateur participants were
 recorded without audio and MIDI; their takes carry motion only. Frame 0 of the motion files is time 0 of the audio and MIDI. Motion samples
 the capture system lost are left empty in this version. `fingering.csv` has one
 row per note of `midi.mid` (onset, offset in seconds from the file's start,
-pitch, velocity, hand L/R, finger 1-5, tier A geometric / B press-depth refined
+pitch, velocity, hand L/R, finger 1-5, tier A from the fingertip positions
 / C learned fill, ambiguity flag, candidates, confidence). For two participants
 of the 2022 amateur session (P10, P11) the fingertip markers are missing in most
 recordings; their fingering is almost entirely Tier C (model-filled, ambiguity
 = no_candidate) and should be treated as a symbolic prior rather than a
-measurement. `fingering_human.csv` holds the fingering of the paper's audit,
-labeled note by note from the video and motion, for three graded performances
+measurement. `fingering_human.csv` holds the fingering of the paper's audit:
+starting from the automatic fingering, a person checked and labeled every note
+while watching the video and the motion. Since the labels started from automatic ones,
+automatic fingering may agree with them more than with labels made from scratch. It covers three graded performances
 (P04 `clementi_op36_no1`, P06 `schubert_impromptu_op90_no4`, P07
 `mozart_k545_1`, each `r1`): the same notes in the same order as
-`fingering.csv`, with hand L/R and finger 1-5. `hand_suspect_mask.csv`
+`fingering.csv`, with hand L/R and finger 1-5. `contact.csv` has one row per frame of
+`hand.csv`: for each finger (`L1`-`L5`, `R1`-`R5`, 1 = thumb) the MIDI pitch of the key it holds, 0 = none,
+empty = not known; then the number of keys down and of those without a finger. It is computed, not sensed: the key
+state comes from the MIDI, the finger from tier A of `fingering.csv`, and the measured fingertip must be over the key.
+A finger is given for 72% of the time keys are held (3% for P10, 8% for P11); on the three
+performances with human labels, 87-93% of the held keys it gives agree with them. `hand_suspect_mask.csv`
 has the columns of `hand.csv`; 1 marks an observed value that is implausible --
 more than 150 mm from the median of the same hand's markers in that frame, or a
 one-frame excursion of more than 50 mm out and back -- typically a ghost

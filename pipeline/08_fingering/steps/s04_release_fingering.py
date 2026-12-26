@@ -3,17 +3,21 @@ Stage 08 Step 04: per-note fingering for the performances of a release.
 
 For every performance in Data/Release/v{version}/performances.csv, read its
 MIDI and hand motion where the release manifest takes them from (nothing is
-copied), and label every MIDI note with a hand and finger in three tiers:
+copied), and label every MIDI note with a hand and finger in two tiers
+(three with --z-tier):
 
   A  geometric scoring of the measured fingertips over the note's duration
      (fingering_mocap.FingeringMocap, Pass 1);
-  B  z-onset refinement of what Tier A left multi- or no-candidate
-     (Passes 2 and 3: the lowest fingertip at onset, with a clear z gap);
+  B  only with --z-tier: z-onset refinement of what Tier A left multi- or
+     no-candidate (Passes 2 and 3: the lowest fingertip at onset, with a clear
+     z gap). Off by default: on the three hand-labeled performances it agrees
+     with 54% of the labels, and leaving those notes to Tier C raises the
+     agreement over all notes from 79.4% to 82.1%;
   C  the BiLSTM imputer (finger_imputer.FingerImputer) for the residual;
      on a multi-candidate note it chooses only among the geometric candidates.
 
 Tier C fills every note, so each note carries a finger; the ambiguity flag
-keeps what Tiers A/B could not settle visible.
+keeps what the measurement could not settle visible.
 
 The keyboard frame comes from the auxiliary end markers where a session has
 them (2024) and from the primary ones otherwise (220819; key rectangles
@@ -55,7 +59,7 @@ pitch. Coverage per session (share of notes per tier, flagged) goes to
 Usage (from the repository root):
   python pipeline/08_fingering/steps/s04_release_fingering.py --version 0.1.0 --hand raw
          [--dataset 240828 ...] [--limit N] [--overwrite] [--workers N]
-         [--hand-root DIR] [--tag NAME]
+         [--hand-root DIR] [--tag NAME] [--z-tier]
 """
 from __future__ import annotations
 
@@ -82,6 +86,9 @@ HAND_FILES = {"raw": "hand.csv", "imputed": "hand_imputed.csv"}
 TAKE_LEVEL = {"240523"}          # released by whole take: keyed by the take stem
 
 TIER_B_PATHS = {"z_discrim_multi", "z_rescue_single", "z_rescue_with_gap"}
+# what Pass 1 had said of a note that Pass 2 or 3 changed
+PASS1_STATUS = {"z_discrim_multi": "multi_candidate", "z_rescue_single": "no_candidate",
+                "z_rescue_with_gap": "no_candidate", "z_rescue_multi": "no_candidate"}
 COLUMNS = ["note_idx", "onset", "offset", "pitch", "velocity", "hand", "finger",
            "tier", "ambiguity", "candidates", "confidence"]
 
@@ -128,8 +135,9 @@ def session_ends(hand_paths: list[str]) -> tuple | None:
     return m[:3], m[3:]
 
 
-def tiers_ab(hand_path: str, midi_path: str, fallback_ends: tuple | None = None) -> list[dict]:
-    """Tiers A and B on one performance; notes sorted by onset, then pitch."""
+def tiers_ab(hand_path: str, midi_path: str, fallback_ends: tuple | None = None,
+             z_tier: bool = False) -> list[dict]:
+    """Tier A (and B with z_tier) on one performance; notes sorted by onset, then pitch."""
     res = FingeringMocap(hand_path, midi_path, fps=120, fallback_ends=fallback_ends)
     res.load()
     notes = res.run()["fingering"]
@@ -137,6 +145,10 @@ def tiers_ab(hand_path: str, midi_path: str, fallback_ends: tuple | None = None)
     notes.sort(key=lambda n: (n["onset"], n["pitch"]))
     for n in notes:
         n["velocity"] = vel[(n["onset"], n["offset"], n["pitch"])].pop(0)
+        if not z_tier and n["decision_path"] in PASS1_STATUS:
+            n["status"] = PASS1_STATUS[n["decision_path"]]
+            n["candidates"] = sorted((c for c in n["candidates"] if c["score"] > 0),
+                                     key=lambda c: -c["score"])
         n["cand_tokens"] = [encode(c["hand"], c["finger"]) for c in n["candidates"]]
         if n["status"] == "labeled":
             n["tier"] = "B" if n["decision_path"] in TIER_B_PATHS else "A"
@@ -224,6 +236,7 @@ def main():
     ap.add_argument("--hand-root", type=Path,
                     help="read <hand-root>/<release path>/<hand file> instead of the manifest's source")
     ap.add_argument("--tag", help="output subfolder, e.g. the imputation model (Notes/<hand>/<tag>/)")
+    ap.add_argument("--z-tier", action="store_true", help="also commit notes on fingertip height at onset (Tier B)")
     args = ap.parse_args()
     out_root = output_root(args.hand, args.tag)
 
@@ -267,7 +280,8 @@ def main():
     imputer = FingerImputer(args.checkpoint) if todo else None
     failed, t0 = [], time.time()
     with ProcessPoolExecutor(max_workers=args.workers) as pool:
-        futs = {pool.submit(tiers_ab, j["hand"], j["midi"], ends.get((j["dataset"], j["subject"]))): j
+        futs = {pool.submit(tiers_ab, j["hand"], j["midi"], ends.get((j["dataset"], j["subject"])),
+                            args.z_tier): j
                 for j in todo}
         for k, fut in enumerate(as_completed(futs), 1):
             j = futs[fut]

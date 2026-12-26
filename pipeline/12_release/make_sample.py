@@ -59,7 +59,8 @@ In `{piece}/`:
 | `hand_imputed.csv.gz`, `body_imputed.csv.gz` | the same with gaps filled |
 | `*_mask.csv.gz` | which values are filled or suspect |
 | `kinematics.csv.gz` | segment centres, joint angles, fingertip speed, hand span |
-| `fingering.csv.gz`, `fingering_imputed.csv.gz`, `fingering_human.csv.gz` | hand and finger of every note: from motion, from filled motion, labeled by hand |
+| `fingering.csv.gz`, `fingering_imputed.csv.gz`, `fingering_human.csv.gz` | hand and finger of every note: from motion, from filled motion, checked and labeled by a person |
+| `contact.csv.gz` | key held by each finger, 120 fps, computed from MIDI, fingering and motion |
 | `score_alignment.csv.gz` | score note of every played note |
 | `top.mp4`, `left.mp4`, `right.mp4`, `right_low.mp4` | video; faces are masked in the side views |
 
