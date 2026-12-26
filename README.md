@@ -344,10 +344,19 @@ Tier C weights were trained with `--data mix` (84.3% recovery of held-out
 Tier A labels); `s03` refuses to overwrite existing weights without
 `--overwrite`. The annotation tool in `web/annotate` shows a piece's piano
 roll, top-view video and 3D hand markers and records a finger per note; the
-paper's 2,269-note audit was labeled with it: starting from the automatic
-fingering, a person checked and labeled every note while watching the video and
-the motion. Over all these notes `fingering.csv` of 0.4.9 agrees with the labels on
-82.1% (Tier A 88.0%). The paper's 94.5% belongs to the automatic fingering at that time. Those labels are released as
+paper's 2,269-note audit used this tool to review and correct automatic
+suggestions against video and 3D hand motion.
+
+**Fingering evaluation correction (dataset v0.4.9).** The revised paper
+supersedes the earlier 94.5% precision at 94.0% coverage. In v0.4.9,
+Tier A assigned 1,667 of 2,269 reviewed notes (73.5% coverage) and matched
+the reviewed hand and finger on 1,467 (88.0% strict precision). The release
+skips Tier B. Tier C matched 395 of the remaining 602 notes, bringing
+overall agreement to 1,862/2,269 (82.1%) at full coverage.
+Compare `fingering.csv` with `fingering_human.csv` by note index within
+each performance.
+
+Those labels are released as
 `fingering_human.csv` (`note_idx`, `onset`, `offset`, `pitch`, `hand`,
 `finger`; same notes and order as `fingering.csv`) for the three audited
 performances: P04 `clementi_op36_no1`, P06 `schubert_impromptu_op90_no4` and

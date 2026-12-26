@@ -167,17 +167,12 @@ const FINGERING_TIERS = [
   {
     tier: "Tier A",
     title: "Geometric scoring",
-    desc: "Each fingertip accumulates a duration-averaged score inside the pressed key's 3D region, scored only on frames below the press depth.",
-  },
-  {
-    tier: "Tier B",
-    title: "z-onset refinement",
-    desc: "Ambiguous notes are resolved from measured press depth in a ±25 ms onset window — evidence a video-only pipeline cannot access.",
+    desc: "Fingertip positions over the duration of each note identify a single candidate or one clear winner. Tier A assigned 1,667 of the 2,269 reviewed notes.",
   },
   {
     tier: "Tier C",
     title: "Learned imputation",
-    desc: "A BiLSTM fills the residual notes, with the softmax masked to the geometrically plausible candidate set, closing coverage to 100%.",
+    desc: "A BiLSTM assigned the remaining 602 notes. It chose among plausible fingers for 181 notes and considered all ten fingers for 421 notes with no geometric candidate.",
   },
 ];
 
@@ -715,10 +710,10 @@ const Index = () => {
           <SectionHeading
             eyebrow="Annotation"
             title="Mocap-grounded pseudo fingering"
-            lead="At the moment a MIDI note sounds, the finger that pressed it is the one whose measured fingertip sits inside that key and lowest in depth. Three tiers work outward from that evidence."
+            lead="In v0.4.9, geometric scoring and a learned model infer which finger played each MIDI note. A researcher reviewed earlier automatic suggestions for three performances using video and 3D hand motion. A match requires the same hand and finger."
           />
 
-          <div className="mb-6 grid gap-4 md:grid-cols-3">
+          <div className="mb-6 grid gap-4 md:grid-cols-2">
             {FINGERING_TIERS.map((t) => (
               <div key={t.tier} className="surface-card p-6">
                 <span className="eyebrow text-primary">{t.tier}</span>
@@ -730,9 +725,9 @@ const Index = () => {
 
           <div className="surface-card grid gap-6 p-6 sm:grid-cols-3 md:p-8">
             {[
-              { value: "94.5%", label: "Strict precision", sub: "over the 94.0%-coverage committed subset" },
-              { value: "2,269", label: "Hand-audited notes", sub: "three graded pieces, three pianists" },
-              { value: "91.4%", label: "Keystroke detection", sub: "of 113,023 professional MIDI notes" },
+              { value: "73.5%", label: "Tier A coverage", sub: "1,667 of 2,269 reviewed notes" },
+              { value: "88.0%", label: "Tier A strict precision", sub: "1,467 matches out of 1,667 assignments" },
+              { value: "82.1%", label: "Overall agreement", sub: "1,862 matches across all 2,269 notes" },
             ].map((m) => (
               <div key={m.label}>
                 <div className="text-3xl font-bold text-primary">{m.value}</div>
